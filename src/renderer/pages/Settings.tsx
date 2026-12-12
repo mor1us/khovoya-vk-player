@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Settings as S } from '../../shared/types'
 import { applySettings } from '../store/settings'
 import { isPhone } from '../ui/layout'
 import { useUi } from '../store/ui'
 import { useUpdates } from '../store/updates'
 import { updateText } from '../../shared/updates'
+import { displayShortcut, joinShortcut, shortcutKey, shortcutModifiers } from '../../shared/shortcuts'
 
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return <button className={'tg' + (on ? ' on' : '')} role="switch" aria-label={label} aria-checked={on} onClick={() => onChange(!on)} />
@@ -12,22 +13,66 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
 
 function ShortcutRow({ title, value, failed, onChange }: { title: string; value: string; failed: boolean; onChange: (value: string) => void }) {
   const [listening, setListening] = useState(false)
+  const [preview, setPreview] = useState('')
+  const draft = useRef({ keys: [] as string[], value: '' })
+  const start = () => {
+    if (listening) return
+    draft.current = { keys: [], value: '' }
+    setPreview('')
+    setListening(true)
+  }
+  const save = (next: string) => {
+    setListening(false)
+    void window.api.invoke('settings:shortcutCapture', false).catch(() => {}).then(() => onChange(next))
+  }
+  useEffect(() => {
+    if (!listening) return
+    const cancel = () => setListening(false)
+    window.addEventListener('blur', cancel)
+    void window.api.invoke('settings:shortcutCapture', true).catch(cancel)
+    return () => {
+      window.removeEventListener('blur', cancel)
+      void window.api.invoke('settings:shortcutCapture', false).catch(() => {})
+    }
+  }, [listening])
   const keyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Tab') return
+    if (!listening || e.key === 'Tab') return
     e.preventDefault()
     e.stopPropagation()
+    if (e.repeat) return
     if (e.key === 'Escape') { setListening(false); return }
-    if (e.key === 'Backspace' || e.key === 'Delete') { onChange(''); setListening(false); return }
-    const key = ({ ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', ' ': 'Space', Enter: 'Enter' } as Record<string, string>)[e.key]
-      ?? (/^(Key|Digit)(.)$/.exec(e.code)?.[2])
-      ?? (/^F(?:[1-9]|1[0-9]|2[0-4])$/.test(e.key) ? e.key : '')
-    if (!key) return
-    const parts = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super', key].filter(Boolean)
-    onChange(parts.join('+'))
-    setListening(false)
+    const held = shortcutModifiers(e)
+    const { keys } = draft.current
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !held.length && !keys.length) { save(''); return }
+    const key = shortcutKey(e)
+    if (key === 'F5') {
+      useUi.getState().toast('F5 обновляет Хвою. Выбери другую клавишу.')
+      setListening(false)
+      return
+    }
+    if (key && !keys.includes(key)) {
+      if (keys.length >= 2) {
+        useUi.getState().toast('Можно выбрать одну или две обычные клавиши')
+        setListening(false)
+        return
+      }
+      keys.push(key)
+    }
+    draft.current.value = joinShortcut(held, keys)
+    setPreview(draft.current.value)
   }
-  return <div className="item"><div className="l"><b>{title}</b><span>{failed ? 'Клавиша недоступна. Выбери другое сочетание.' : 'Нажми поле и клавишу или сочетание. Delete — очистить.'}</span></div>
-    <input className={'filter shortcut' + (listening ? ' listening' : '')} aria-label={title} aria-invalid={failed} readOnly value={listening ? 'Нажми клавиши…' : value} placeholder="Не задано" onFocus={() => setListening(true)} onClick={() => setListening(true)} onBlur={() => setListening(false)} onKeyDown={keyDown} />
+  const keyUp = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!listening) return
+    const key = shortcutKey(e)
+    if (key && draft.current.keys.includes(key)) {
+      e.stopPropagation()
+      save(draft.current.value)
+    } else if (!draft.current.keys.length) setPreview(joinShortcut(shortcutModifiers(e), []))
+  }
+  return <div className="item"><div className="l"><b>{title}</b><span>{failed ? 'Сочетание занято или недоступно. Выбери другое.' : 'Delete — очистить.'}</span></div>
+    <input className={'filter shortcut' + (listening ? ' listening' : '')} aria-label={title} aria-invalid={failed} readOnly
+      value={listening ? displayShortcut(preview) || 'Нажми клавиши вместе…' : displayShortcut(value)} placeholder="Не задано"
+      onFocus={start} onClick={start} onBlur={() => setListening(false)} onKeyDown={keyDown} onKeyUp={keyUp} />
   </div>
 }
 
@@ -95,6 +140,7 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
         <AboutRow />
         </>}
         {section === 'keys' && (!phone ? <>
+          <div className="item"><div className="l"><span>Нажми поле, зажми сочетание и отпусти клавиши. Например, Ctrl + Shift + N или J + K.</span></div></div>
           <ShortcutRow title="Предыдущий трек" value={s.previousTrackShortcut} failed={failures.includes('previous')} onChange={(previousTrackShortcut) => void save({ previousTrackShortcut })} />
           <ShortcutRow title="Следующий трек" value={s.nextTrackShortcut} failed={failures.includes('next')} onChange={(nextTrackShortcut) => void save({ nextTrackShortcut })} />
           <ShortcutRow title="Пауза" value={s.pauseTrackShortcut} failed={failures.includes('pause')} onChange={(pauseTrackShortcut) => void save({ pauseTrackShortcut })} />

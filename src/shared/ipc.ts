@@ -99,6 +99,7 @@ export type IpcMap = {
   'settings:set': (patch: Partial<Settings>) => Settings
   'settings:pickDir': () => string | null
   'settings:shortcutFailures': () => string[]
+  'settings:shortcutCapture': (active: boolean) => void
   'win:min': () => void
   'win:max': () => void
   'win:close': () => void
@@ -138,7 +139,7 @@ export const IPC = {
   'scl:get': true, 'scl:set': true, 'lpl:get': true, 'lpl:set': true,
   'wave:get': true, 'wave:set': true,
   'dl:start': true, 'dl:list': true, 'dl:cancel': true, 'dl:retry': true, 'dl:localPath': true, 'dl:openFolder': true,
-  'settings:get': true, 'settings:set': true, 'settings:pickDir': true, 'settings:shortcutFailures': true,
+  'settings:get': true, 'settings:set': true, 'settings:pickDir': true, 'settings:shortcutFailures': true, 'settings:shortcutCapture': true,
   'win:min': true, 'win:max': true, 'win:close': true, 'win:reload': true, 'screamer:play': true,
   'app:log': true, 'discord:update': true,
   'upd:state': true, 'upd:check': true, 'upd:download': true, 'upd:install': true

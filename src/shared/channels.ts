@@ -29,6 +29,7 @@ export function registerCore(c: CoreCtx, handle: Handle) {
   handle('sc:artistTracksPage', () => ({ tracks: [] }))
   handle('dl:retry', () => undefined)
   handle('settings:shortcutFailures', () => [])
+  handle('settings:shortcutCapture', () => undefined)
   handle('artists:follow', () => null)
   handle('auth:logout', () => c.logout())
   handle('auth:session', () => c.session())

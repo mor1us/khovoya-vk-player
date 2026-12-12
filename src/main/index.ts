@@ -1,8 +1,9 @@
-import { app, BrowserWindow, shell, session, dialog, net, globalShortcut } from 'electron'
+import { app, BrowserWindow, shell, session, dialog, net } from 'electron'
 import { createDownloads, registerMediaScheme, MEDIA_SCHEME } from './downloads/runtime'
 import type { LocalPl, ScComment, ScMe, ScPlaylistRef, Settings, Track, WaveProfile } from '../shared/types'
 import { settings } from './system/settings'
 import { setupTray, attachWindow } from './system/tray'
+import { setupShortcuts } from './system/shortcuts'
 import { setupUpdater, updates } from './system/updater'
 import { DiscordPresence } from './system/discord'
 import { buildActivity } from './system/discordActivity'
@@ -319,37 +320,8 @@ async function setup() {
   }
   applyDiscord()
   settings.onChange(applyDiscord)
-  let shortcuts: string[] = []
-  let shortcutFailures: string[] = []
-  handle('settings:shortcutFailures', () => shortcutFailures)
-  const applyShortcuts = () => {
-    shortcuts.forEach((accelerator) => globalShortcut.unregister(accelerator))
-    shortcuts = []
-    shortcutFailures = []
-    const bindings = [
-      [settings.get().previousTrackShortcut, 'previous'],
-      [settings.get().nextTrackShortcut, 'next'],
-      [settings.get().pauseTrackShortcut, 'pause'],
-      [settings.get().likeTrackShortcut, 'like'],
-      [settings.get().dislikeTrackShortcut, 'dislike']
-    ] as const
-    for (const [accelerator, command] of bindings) {
-      if (!accelerator) continue
-      if (accelerator.toUpperCase() === 'F5' || shortcuts.includes(accelerator)) { shortcutFailures.push(command); continue }
-      try {
-        if (globalShortcut.register(accelerator, () => win?.webContents.send('tray:cmd', command))) shortcuts.push(accelerator)
-        else { shortcutFailures.push(command); log(`Не удалось включить сочетание клавиш «${accelerator}»`) }
-      } catch (e) {
-        shortcutFailures.push(command)
-        log(`Не удалось включить сочетание клавиш «${accelerator}»: ${(e as Error).message}`)
-      }
-    }
-  }
-  applyShortcuts()
-  settings.onChange(applyShortcuts)
   handle('discord:update', (u: DiscordUpdate) => { lastU = { u, at: Date.now() }; if (settings.get().discordEnabled) discord.update(activityNow()) })
   app.on('before-quit', () => discord.stop())
-  app.on('will-quit', () => globalShortcut.unregisterAll())
   const wave = jsonFile<WaveProfile | null>('wave-profile.json', () => null)
   handle('wave:get', () => wave.read())
   handle('wave:set', (p: WaveProfile) => wave.write(p))
@@ -369,6 +341,7 @@ if (!app.requestSingleInstanceLock()) {
       dialog.showErrorBox('Хвоя', 'Не получилось подготовить Хвою — часть возможностей может не работать. Подробности в журнале: %APPDATA%/Хвоя/khvoya.log')
     })
     win = createWindow()
+    setupShortcuts(win, settings, log)
     win.on('closed', () => captcha.cancel()) // окна нет — ответа на капчу не будет
     attachWindow(win); setupTray(() => win); setupUpdater(() => win, log)
   })
