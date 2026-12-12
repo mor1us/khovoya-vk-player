@@ -17,4 +17,4 @@ input{font:inherit;color:inherit}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-button{display:none;width:0;height:0}
 ::-webkit-scrollbar-corner{background:transparent}
-html.paused-ui *{animation:none!important;transition:none!important}
+html.paused-ui *,html.paused-ui *::before,html.paused-ui *::after{animation-play-state:paused!important;transition:none!important}

@@ -187,6 +187,7 @@ export function createPlayer(d: PlayerDeps): StoreApi<PlayerState> {
           signalStarted = false
           loadedId = null
         }
+        d.engine.pause()
         set({ playing: false, position: 0 })
         return
       }

@@ -1,24 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Track } from '../../shared/types'
+import { useUi } from '../store/ui'
 import { stretchBars, waveBars } from './format'
 
 /** Настоящие волны SoundCloud: грузим один раз на трек и помним. */
 const realCache = new Map<string, number[]>()
+const realPending = new Map<string, Promise<number[]>>()
 
 function useRealBars(track: Track | undefined, n: number): number[] | null {
   const key = track ? `${track.id}:${n}` : ''
+  const idle = useUi((s) => s.idlePlayback !== null)
   const [result, setResult] = useState<{ key: string; bars: number[] }>()
   useEffect(() => {
-    if (!track || track.src !== 'sc' || !track.wave || realCache.has(key)) return
+    if (idle || !track || track.src !== 'sc' || !track.wave || realCache.has(key)) return
     let alive = true
-    window.api.invoke('sc:waveform', track, n).then((b) => {
-      if (!b?.length) return
-      const bars = stretchBars(b)
-      realCache.set(key, bars)
-      if (alive) setResult({ key, bars })
-    }).catch(() => {})
+    let request = realPending.get(key)
+    if (!request) {
+      request = window.api.invoke('sc:waveform', track, n).then((samples) => {
+        const bars = samples?.length ? stretchBars(samples) : []
+        if (bars.length) realCache.set(key, bars)
+        return bars
+      }).finally(() => realPending.delete(key))
+      realPending.set(key, request)
+    }
+    void request.then((bars) => { if (alive && bars.length) setResult({ key, bars }) }).catch(() => {})
     return () => { alive = false }
-  }, [key, track, n])
+  }, [idle, key, track, n])
   return result?.key === key ? result.bars : realCache.get(key) ?? null
 }
 

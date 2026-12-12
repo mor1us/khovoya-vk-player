@@ -24,6 +24,7 @@ import { Tooltips } from './ui/Tooltip'
 import { bindDownloads } from './store/downloads'
 import { useArtistSubscriptions } from './store/artistSubscriptions'
 import { clearPlaylistCache } from './store/playlists'
+import type { EventMap } from '../shared/ipc'
 
 let booted = false
 function boot() {
@@ -41,10 +42,16 @@ function boot() {
   playerHooks.trackStart.push((track) => { useHistory.getState().add(track); useStats.getState().played(track.id) })
   setInterval(() => { if (player.getState().playing) player.getState().persist() }, 5000)
   window.addEventListener('beforeunload', () => player.getState().persist())
-  window.api.on('sys:state', (s: { background: boolean }) => {
-    useUi.setState({ background: s.background })
-    document.documentElement.classList.toggle('paused-ui', s.background)
-  })
+  const applyWindowActivity = ({ background, renderIdle }: EventMap['sys:state']) => {
+    const { current, position } = player.getState()
+    useUi.setState((s) => ({
+      background,
+      idlePlayback: renderIdle ? s.idlePlayback ?? { trackId: current?.id, position } : null
+    }))
+    document.documentElement.classList.toggle('paused-ui', renderIdle)
+  }
+  window.api.on('sys:state', applyWindowActivity)
+  if (!isPhone()) applyWindowActivity({ background: document.hidden, renderIdle: document.hidden || !document.hasFocus() })
   window.api.invoke('settings:get').then(applySettings).catch(() => {})
   window.api.on('tray:cmd', (c: string) => { if (c === 'toggle') void player.getState().toggle(); if (c === 'next') void player.getState().next(); if (c === 'previous') void player.getState().prev(); if (c === 'pause') player.getState().pause(); if (c === 'like') toggleCurrentLike(); if (c === 'dislike') dislikeCurrentTrack() })
 }

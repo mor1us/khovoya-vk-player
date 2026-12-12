@@ -146,7 +146,7 @@ export const IPC = {
 
 /** События из главного процесса в окно: имя → что приходит в payload. */
 export type EventMap = {
-  'sys:state': { background: boolean }
+  'sys:state': { background: boolean; renderIdle: boolean }
   'auth:lost': undefined
   'dl:changed': undefined
   'tray:cmd': 'toggle' | 'next' | 'previous' | 'pause' | 'like' | 'dislike'

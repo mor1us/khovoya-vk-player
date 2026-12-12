@@ -21,6 +21,7 @@ type Ui = {
   setSearchWhere(w: 'all' | 'vk' | 'sc'): void
   submitted: string
   background: boolean
+  idlePlayback: { trackId: string | undefined; position: number } | null
   session: Session | null
   toasts: { id: number; text: string; action?: ToastAction }[]
   move(to: Spot): void
@@ -42,7 +43,7 @@ const here = (s: { tab: Tab; playlist: Playlist | null; artist: Spot['artist']; 
 let tid = 0
 export const useUi = create<Ui>((set, get) => ({
   tab: 'home', history: [], ahead: [], searchWhere: ((localStorage.getItem('searchWhere') as 'all' | 'vk' | 'sc') || 'all'),
-  setSearchWhere(w) { localStorage.setItem('searchWhere', w); set({ searchWhere: w }) }, playlist: null, artist: null, query: '', submitted: '', background: false, session: null, toasts: [],
+  setSearchWhere(w) { localStorage.setItem('searchWhere', w); set({ searchWhere: w }) }, playlist: null, artist: null, query: '', submitted: '', background: false, idlePlayback: null, session: null, toasts: [],
   go(t) { get().move({ ...here(get()), tab: t }) },
   /** Перейти в место целиком: вкладка вместе с тем, что на ней показано. */
   move(to) {

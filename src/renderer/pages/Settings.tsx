@@ -81,7 +81,7 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
           <button className="btn-s" onClick={async () => { const d = await window.api.invoke('settings:pickDir'); if (d) await save({ downloadDir: d }) }}>Выбрать</button></div>}
         {!phone && <div className="item"><div className="l"><b>Крестик сворачивает в трей</b><span>Музыка продолжит играть, управлять можно медиаклавишами. Выйти — через значок в трее.</span></div>
           <Toggle label="Крестик сворачивает в трей" on={s.closeToTray} onChange={(v) => void save({ closeToTray: v })} /></div>}
-        <div className="item"><div className="l"><b>Анимации</b><span>Движущиеся линии Волны и плавные переходы. В свёрнутом окне они всегда выключены.</span></div>
+        <div className="item"><div className="l"><b>Анимации</b><span>Движущиеся линии Волны и плавные переходы. При переключении в другое окно анимации останавливаются.</span></div>
           <Toggle label="Анимации" on={s.animations} onChange={(v) => void save({ animations: v })} /></div>
         <div className="item"><div className="l"><b>Комментарии SoundCloud</b><span>Всплывают над волной в той секунде трека, где их оставили, — как на сайте SoundCloud.</span></div>
           <Toggle label="Комментарии SoundCloud" on={s.scComments} onChange={(v) => void save({ scComments: v })} /></div>

@@ -9,7 +9,7 @@ import globals from 'globals'
  * `npm run lint` должен проходить без ошибок; предупреждения — к сведению, не к немедленной правке.
  */
 export default ts.config(
-  { ignores: ['out/**', 'dist/**', 'node_modules/**', 'Build/**', 'dev/fixtures/**', 'android/**', 'dev/probe/**', 'electron.vite.config.*.mjs'] },
+  { ignores: ['out/**', 'dist/**', 'node_modules/**', 'Build/**', 'dev/fixtures/**', 'android/**', 'electron.vite.config.*.mjs'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   {

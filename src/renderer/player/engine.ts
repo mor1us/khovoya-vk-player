@@ -110,7 +110,12 @@ export class PlayerEngine {
   }
 
   async play() { this.ensure(); await this.ctx!.resume(); await this.cur.audio.play() }
-  pause() { if (this.ctx) { this.cancelFade(); this.cur.audio.pause() } }
+  pause() {
+    if (!this.ctx) return
+    this.cancelFade()
+    this.cur.audio.pause()
+    void this.ctx.suspend().catch(() => {})
+  }
   get paused() { return !this.ctx || this.cur.audio.paused }
   get time() { return this.ctx ? this.cur.audio.currentTime : 0 }
   get duration() { return this.ctx ? this.cur.audio.duration || 0 : 0 }

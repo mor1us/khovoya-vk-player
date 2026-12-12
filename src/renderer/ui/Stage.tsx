@@ -17,8 +17,11 @@ import { openTrackMenu } from './TrackMenu'
 import { SrcBadge } from './TrackRow'
 
 export function usePosition(): number {
-  const bg = useUi((s) => s.background)
-  return usePlayer((s) => (bg ? 0 : Math.floor(s.position * 2) / 2))
+  const idle = useUi((s) => s.idlePlayback)
+  return usePlayer((s) => {
+    const position = idle ? (idle.trackId === s.current?.id ? idle.position : 0) : s.position
+    return Math.floor(position * 2) / 2
+  })
 }
 
 /** Сердечко и «не то» по краям кнопок, как в Яндекс Музыке. */

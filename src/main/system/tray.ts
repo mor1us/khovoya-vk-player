@@ -1,17 +1,12 @@
 import { app, BrowserWindow, Menu, Tray, nativeImage } from 'electron'
 import { join } from 'path'
 import { settings } from './settings'
+import { bindWindowActivity } from './windowActivity'
 
 let tray: Tray | null = null
 let quitting = false
 
 const send = (w: BrowserWindow | null, cmd: string) => w?.webContents.send('tray:cmd', cmd)
-
-/** Фоновый режим: свернули/спрятали → окно ничего не рисует и не анимирует. */
-function setBackground(w: BrowserWindow, bg: boolean) {
-  w.webContents.setBackgroundThrottling(bg)
-  w.webContents.send('sys:state', { background: bg })
-}
 
 export function setupTray(getWin: () => BrowserWindow | null) {
   const icon = nativeImage.createFromPath(join(app.getAppPath(), 'resources/tray.png'))
@@ -30,10 +25,7 @@ export function setupTray(getWin: () => BrowserWindow | null) {
 }
 
 export function attachWindow(w: BrowserWindow) {
-  w.on('minimize', () => setBackground(w, true))
-  w.on('hide', () => setBackground(w, true))
-  w.on('restore', () => setBackground(w, false))
-  w.on('show', () => setBackground(w, false))
+  bindWindowActivity(w)
   w.on('close', (e) => {
     if (!quitting && settings.get().closeToTray) { e.preventDefault(); w.hide() }
   })

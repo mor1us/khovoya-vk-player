@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useWave, kindOf, type WaveKind } from '../store/wave'
 import { useUi } from '../store/ui'
+import { useSettings } from '../store/settings'
 import { usePlayer, player } from '../store/playerInstance'
 import { plural } from './format'
 import * as I from './icons'
 import { EMPTY_TUNE, LANGS, MOODS, RECOGS, RECOG_HINT, modeFor, tuneSummary, type WaveTune } from '../wave/tune'
+import { mountWaveCanvas } from './waveCanvas'
 
 function Chips<K extends string>({ title, hint, items, value, onPick }: { title: string; hint?: string; items: [K, string][]; value: K[]; onPick: (k: K[]) => void }) {
   return (
@@ -67,27 +69,14 @@ const LOOK: Record<WaveKind, { lines: string[]; k: string; title: string; ring: 
   both: { lines: ['#39FF14', '#FF5500'], k: 'ВК + SOUNDCLOUD', title: 'Вместе', ring: 'ВК · SOUNDCLOUD · ВК · SOUNDCLOUD · ВК · SOUNDCLOUD · ' }
 }
 
-/** Линии на карточке. Двигаются, только пока играет эта Волна и окно не свёрнуто. */
+/** Линии на карточке двигаются только с включёнными анимациями и активным окном. */
 function useLines(ref: React.RefObject<HTMLCanvasElement>, live: boolean, colors: string[]) {
-  const bg = useUi((s) => s.background)
+  const idle = useUi((s) => s.idlePlayback !== null)
+  const animated = useSettings((s) => s.settings?.animations ?? true) && live
   useEffect(() => {
-    const c = ref.current; if (!c || bg) return
-    const x = c.getContext('2d')!
-    let raf = 0
-    const draw = (t: number) => {
-      const w = (c.width = c.clientWidth * 2), h = (c.height = c.clientHeight * 2)
-      x.clearRect(0, 0, w, h)
-      for (let k = 0; k < 5; k++) {
-        x.strokeStyle = colors[k % colors.length]
-        x.beginPath(); x.lineWidth = 2 + k * 0.5
-        for (let i = 0; i <= w; i += 8) { const y = h * 0.62 + Math.sin(i / (120 + k * 26) + t / 1500 + k) * (16 + k * 7) + Math.sin(i / 50 + t / 900) * 3 - k * 10; if (i) x.lineTo(i, y); else x.moveTo(i, y) }
-        x.stroke()
-      }
-      if (live) raf = requestAnimationFrame(draw)
-    }
-    raf = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(raf)
-  }, [ref, bg, live, colors])
+    if (!ref.current || idle) return
+    return mountWaveCanvas(ref.current, colors, animated)
+  }, [ref, idle, animated, colors])
 }
 
 /** Одна Волна-колонка: ВК (зелёная), SoundCloud (чёрно-оранжевая) или обе вперемешку. */

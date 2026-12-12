@@ -1,17 +1,17 @@
 # Карта кода Хвои
 
-Карта для задач по Windows. Сверена с исходниками версии 0.4.61, коммит `486bf49`. Сначала найди название из интерфейса в первой таблице. Затем уточни, нужна ли правка внешнего вида, поведения или данных. Глобальные правила проекта лежат в [AGENTS.md](../AGENTS.md).
+Карта для задач по Windows. Сверена с версией 0.4.62, коммит `d5f0c69`, и текущими инструментами проверки. Сначала найди название из интерфейса в первой таблице. Правила работы с проектом лежат в [AGENTS.md](../AGENTS.md).
 
 ## Как назвать задачу
 
 | Как написать в чате | Где начинать | Куда идти за поведением и данными |
 |---|---|---|
-| «Главная → Плейлисты дня» | [Home.tsx](../src/renderer/pages/Home.tsx), `DailyRow`; [DailyCard.tsx](../src/renderer/ui/DailyCard.tsx) | `library.loadForYou` → `vk:forYou` → `audio.forYou` → `catalog.ts`. Отбор карточек в `dailyLogic.ts`. |
+| «Главная → Плейлисты дня / Повторить» | [Home.tsx](../src/renderer/pages/Home.tsx), `DailyRow`; [DailyCard.tsx](../src/renderer/ui/DailyCard.tsx) | `library.loadForYou` → `vk:forYou` → `audio.forYou` → `catalog.ts`. Отбор карточек в `dailyLogic.ts`. Успешный список хранится в памяти, после ошибки запрос можно повторить. |
 | «Главная → Мои плейлисты / Все» | [Home.tsx](../src/renderer/pages/Home.tsx), [Crates.tsx](../src/renderer/ui/Crates.tsx), [HScroll.tsx](../src/renderer/ui/HScroll.tsx) | `library.loadPlaylists`, `playlists.loadPlaylistTracks`, [Playlists.tsx](../src/renderer/pages/Playlists.tsx). |
 | «Главная → Забытое любимое» | [Home.tsx](../src/renderer/pages/Home.tsx), `MixCrate` | `store/mixes.ts` → `wave/mixes.ts` (`forgottenFavs`). |
 | «Главная → Новое у артистов из Моего» | [ArtistsBox.tsx](../src/renderer/ui/ArtistsBox.tsx) | `store/artists.ts` → `artistsLogic.ts` (`topArtists`, `isFresh`) → `vk:artistTracks`. Здесь исходный список строится из треков «Моё». |
 | «Главная → Свежее из подписок SoundCloud» | [ArtistsBox.tsx](../src/renderer/ui/ArtistsBox.tsx), `ScFeedRow` | `store/sc.ts` (`loadFeed`) → `scacc:feed`, группировка в `feedArtists.ts`. |
-| «Волна ВК / SoundCloud / Обе → настройки / повторы» | [WaveCard.tsx](../src/renderer/ui/WaveCard.tsx) | `store/wave.ts` собирает кандидатов, `wave/picker.ts` выбирает, `wave/tune.ts` применяет фильтры, `wave/profile.ts` обновляет вкус. |
+| «Волна ВК / SoundCloud / Обе → настройки / повторы / догрузка» | [WaveCard.tsx](../src/renderer/ui/WaveCard.tsx) | `store/wave.ts` собирает кандидатов и проверяет очередь перед добавлением. `wave/picker.ts` выбирает треки и ограничивает ожидание второго сервиса, если готовой пачки уже хватает. `wave/tune.ts` применяет фильтры, `wave/profile.ts` обновляет вкус. |
 | «Моё → поиск / перемешать» | [Mine.tsx](../src/renderer/pages/Mine.tsx) | `library.loadMine` → `vk:myTracks` → `audio.myTracks`. Локальный фильтр и запуск списка живут в `Mine`. |
 | «Подписки → ВК / SoundCloud / стрелки» | [Subscriptions.tsx](../src/renderer/pages/Subscriptions.tsx) | `store/artistSubscriptions.ts` → `main/ipc/artistSubscriptions.ts` → `webArtists.ts` или `soundcloud.artistSubscriptions`. |
 | «Подписки → поиск исполнителя / крестик» | [SubscriptionArtistSearch.tsx](../src/renderer/ui/SubscriptionArtistSearch.tsx) | `vk:artistSearch` + `matchVkArtists`, либо `sc:users` с обязательным наличием треков. |
@@ -20,15 +20,16 @@
 | «Общий поиск → подсказки сверху» | [TopBar.tsx](../src/renderer/ui/TopBar.tsx), [searchSuggest.ts](../src/renderer/ui/searchSuggest.ts) | Запросы к ВК, подсказки и профили SoundCloud, история из `store/ui.ts`. |
 | «Общий поиск → выдача / фильтр ВК или SC» | [Search.tsx](../src/renderer/pages/Search.tsx) | `mergeSearch.ts`, `searchTags.ts`; ВК и SoundCloud запрашиваются отдельно. Ссылка SoundCloud открывается через [ScLink.tsx](../src/renderer/pages/ScLink.tsx). |
 | «SoundCloud → Лайки / Плейлисты / Лента» | [SoundCloud.tsx](../src/renderer/pages/SoundCloud.tsx) | `store/sc.ts`, `main/sc/soundcloud.ts`, `main/sc/scAuth.ts`. |
-| «Плейлист → поиск / перетащить трек / удалить» | [PlaylistPage.tsx](../src/renderer/pages/PlaylistPage.tsx), [VirtualTrackList.tsx](../src/renderer/ui/VirtualTrackList.tsx) | `playlists.ts`, `playlistLogic.ts`, `localPlaylists.ts` или методы `pl:*`. |
+| «Плейлист → поиск / перетащить трек / удалить» | [PlaylistPage.tsx](../src/renderer/pages/PlaylistPage.tsx), [VirtualTrackList.tsx](../src/renderer/ui/VirtualTrackList.tsx) | `playlists.ts` использует ключ сервиса, владельца и плейлиста из `playlistLogic.ts`. Локальные списки сохраняет `localPlaylists.ts`, списки ВК меняются через `pl:*`. |
 | «Плейлист / ссылка SoundCloud → перенести в ВК» | [PlaylistActions.tsx](../src/renderer/ui/PlaylistActions.tsx) | `transfer.ts` → `shared/match.ts` → `playlists.createPlaylistWith`. |
 | «Большой плеер / нижний мини-плеер» | [Stage.tsx](../src/renderer/ui/Stage.tsx), `Stage` / `MiniBar`; [Waveform.tsx](../src/renderer/ui/Waveform.tsx) | `store/player.ts`, `playerInstance.ts`, `player/engine.ts`. Широкая раскладка включается в `App.tsx` с 1100 px. |
 | «Плеер → кто играет / вернуться к источнику» | [Stage.tsx](../src/renderer/ui/Stage.tsx), [Queue.tsx](../src/renderer/pages/Queue.tsx) | `ui/source.ts` формирует подписи, `store/sourceNav.ts` открывает экран. |
-| «История / Похожее / Не нравится / Очередь» | [History.tsx](../src/renderer/pages/History.tsx), [Similar.tsx](../src/renderer/pages/Similar.tsx), [Disliked.tsx](../src/renderer/pages/Disliked.tsx), [Queue.tsx](../src/renderer/pages/Queue.tsx) | История и счётчики подключены в `App.boot`. «Похожее» вызывает `sc:related` или `vk:recommendations`. Дизлайки хранятся в профиле Волны, порядок — в `player/queue.ts`. |
+| «История / Похожее / Не нравится / Очередь» | [History.tsx](../src/renderer/pages/History.tsx), [Similar.tsx](../src/renderer/pages/Similar.tsx), [Disliked.tsx](../src/renderer/pages/Disliked.tsx), [Queue.tsx](../src/renderer/pages/Queue.tsx) | `App.boot` пишет историю и число запусков через `playerHooks.trackStart`. `trackChange` даёт Волне сигнал о предыдущем треке и его источнике. «Похожее» вызывает `sc:related` или `vk:recommendations`. Дизлайки хранятся в профиле Волны, порядок — в `player/queue.ts`. |
 | «Трек → … / правая кнопка / выбрать несколько» | [TrackRow.tsx](../src/renderer/ui/TrackRow.tsx), [TrackMenu.tsx](../src/renderer/ui/TrackMenu.tsx) | `useSelection.ts`, `VirtualTrackList.tsx`. Конкретные действия идут в плеер, плейлисты, подписки или загрузки. |
-| «Загрузки → скачать / повторить / открыть папку» | [Downloads.tsx](../src/renderer/pages/Downloads.tsx), [TrackRow.tsx](../src/renderer/ui/TrackRow.tsx) | `store/downloads.ts` → `dl:*` → `main/downloads/manager.ts` и `runtime.ts`. |
-| «Настройки → Общие / Клавиши» | [Settings.tsx](../src/renderer/pages/Settings.tsx) | `store/settings.ts`, `main/system/settings.ts`, `settingsLogic.ts`. Бинды регистрируются в `main/index.ts`, команды приходят в `App.boot`. |
+| «Загрузки → скачать / повторить / открыть папку» | [Downloads.tsx](../src/renderer/pages/Downloads.tsx), [TrackRow.tsx](../src/renderer/ui/TrackRow.tsx) | `store/downloads.ts` → `dl:*` → `main/downloads/manager.ts` и `runtime.ts`. `dl:retry` повторяет задание с треком исходного сервиса. |
+| «Настройки → Общие / Клавиши» | [Settings.tsx](../src/renderer/pages/Settings.tsx) | `store/settings.ts`, `main/system/settings.ts`, `settingsLogic.ts`. Бинды регистрируются в `main/index.ts`, команды приходят в `App.boot`. `settings:shortcutFailures` сообщает о клавишах, которые Windows не приняла. |
 | «Аватар → меню / F5 / окно / трей» | [TopBar.tsx](../src/renderer/ui/TopBar.tsx) | `main/index.ts` (`createWindow`, `win:reload`), `system/tray.ts`, `player/media.ts`. |
+| «Alt+Tab → нагрузка при открытой Хвое» | [windowActivity.ts](../src/main/system/windowActivity.ts), [App.tsx](../src/renderer/App.tsx) | Electron отправляет `sys:state` при смене фокуса и видимости. `store/ui.ts` держит снимок позиции для интерфейса; `waveCanvas.ts` останавливает отрисовку, звуком по-прежнему управляет `player/engine.ts`. |
 | «Вход ВК / капча / слетела сессия» | [Login.tsx](../src/renderer/pages/Login.tsx), `CaptchaModal` в [App.tsx](../src/renderer/App.tsx) | `main/auth/webSession.ts`, `webToken.ts`, `captcha.ts`, `main/vk/client.ts`. |
 | «Обновление / установить / скачать новую Хвою» | [UpdateBanner.tsx](../src/renderer/ui/UpdateBanner.tsx) и `UpdatesRow` в `Settings.tsx` | `store/updates.ts` → `main/system/updater.ts`; выпуск через [release.yml](../.github/workflows/release.yml). |
 | «Поменяй цвет / меню / наведение / размеры» | [app.css](../src/renderer/theme/app.css), [tokens.css](../src/renderer/theme/tokens.css), [icons.tsx](../src/renderer/ui/icons.tsx) | Для подсказок `Tooltip.tsx`, диалогов `Dialog.tsx`, обложек `Cover.tsx`. |
@@ -91,7 +92,7 @@
 | `store/history.ts`, `store/historyLogic.ts`, `store/stats.ts`, `store/statsLogic.ts` | События истории, группировка по дням, локальные счётчики и их форматирование. |
 | `store/settings.ts`, `store/discord.ts`, `store/updates.ts`, `store/json.ts` | Применение настроек в окне, соединение со статусом Discord и обновлениями, чтение локального состояния. |
 | `ui/TopBar.tsx`, `ui/Stage.tsx`, `ui/Waveform.tsx`, `ui/WaveCard.tsx` | Шапка, плееры, дорожка перемотки, карточки и фильтры Волны. |
-| `ui/TrackRow.tsx`, `ui/TrackMenu.tsx`, `ui/useSelection.ts`, `ui/VirtualTrackList.tsx` | Строка трека, команды, выделение, эффективная отрисовка длинного списка и перестановка. |
+| `ui/TrackRow.tsx`, `ui/TrackMenu.tsx`, `ui/SrcBadge.tsx`, `ui/useSelection.ts`, `ui/VirtualTrackList.tsx` | Строка трека, команды, значки источников, выделение, отрисовка длинного списка и перестановка. |
 | `ui/Artists.tsx`, `ui/ArtistsBox.tsx`, `ui/SubscriptionArtistSearch.tsx`, `ui/feedArtists.ts` | Ссылки на профили, витрина артистов на главной, поиск в подписках, группировка ленты. |
 | `ui/Crates.tsx`, `ui/DailyCard.tsx`, `ui/HScroll.tsx`, `ui/PlaylistActions.tsx` | Карточки плейлистов, карусели, общие действия над набором треков. |
 | `ui/mergeSearch.ts`, `ui/searchSuggest.ts`, `ui/searchTags.ts` | Объединение результатов, автодополнение и поисковые теги. |
@@ -110,7 +111,7 @@
 | `src/shared/store.ts`, `src/shared/updateFeed.ts`, `src/shared/updates.ts`, `src/shared/vkSubscriptionStatus.ts` | Общие настройки, источник и состояния обновлений, причины сбоев подписок. |
 | `package.json`, `package-lock.json`, `electron.vite.config.ts` | Версия, команды, упаковка Electron и зафиксированные зависимости. |
 | `.github/workflows/release.yml` | Windows. Проверки, сборка и публикация версии. |
-| `eslint.config.mts`, `tsconfig*.json`, `vitest.config.ts`, `tests/` | Статические проверки и тесты. Подбирай тесты по разделу ниже. |
+| `eslint.config.mts`, `tsconfig*.json`, `vitest.config.mts`, `tests/` | Статические проверки и тесты. Подбирай тесты по разделу ниже. |
 | `dev/make-fixtures.mts`, `dev/probe/`, `dev/release.mts`, `dev/release-status.mts` | Тестовые аудио, песочница интерфейса, отправка релизного коммита и проверка наличия версии для GitHub Actions. |
 | `design/`, `resources/`, `build/` | Черновики дизайна, иконки и ресурсы сборки. |
 | `src/mobile/`, `android/`, `vite.mobile.config.ts`, `capacitor.config.ts`, `.github/workflows/android.yml` | Android. Свой мост и хранилище, вход, фоновый плеер и ручная сборка. Работа по этой платформе на паузе. |
@@ -133,6 +134,8 @@
 - **ВК и подписки.** `vk-client`, `vk-audio`, `vk-models`, `catalog`, `web-session`, `captcha`, `profile-follow`, `vk-web-artists`, `vk-web-artist-loading`, `artist-subscriptions`, `artist-subscriptions-ipc`.
 - **SoundCloud, артист и поиск.** `soundcloud`, `sc-auth`, `sc-store`, `sc-comments`, `artists`, `artist-track-metadata`, `feed-artists`, `local-artists`, `search-suggest`, `search-tags`, `merge-search`, `match`.
 - **Плейлисты, меню, загрузки, настройки.** `playlists-store`, `daily`, `source`, `nav`, `layout`, `ui-utils`, `downloads`, `filename`, `settings`, `storage`, `discord`, `updates`, `boot`, `ipc`, `register-core`.
+- **Повтор после сбоя и смена источника.** `audit-regressions` проверяет догрузку Волны, кэш плейлистов с одинаковым номером, повтор загрузки «Для тебя» и запись локальных плейлистов.
+- **Экономный режим.** `window-activity` проверяет фокус, трей и F5, `wave-canvas` — ограничение кадров, повторное использование буфера и остановку отрисовки, `engine-refresh` — возобновление звука после паузы.
 - **Android и совместимость общего кода.** `mobile-bridge`, `mobile-vk`, `mobile-updates`. Запуск тестов общего контракта допустим при Windows-аудите. Разработка и сборка Android на паузе.
 
-Названия выше соответствуют файлам `tests/<имя>.test.ts`. Проверки запускаются через `npm run check`. Для дефекта на экране отдельно проверь поведение в Windows, поскольку Vitest здесь запускает тесты в Node.
+Названия выше соответствуют файлам `tests/<имя>.test.ts`. Проверки запускаются через `npm run check`. Установленное приложение проверяет Мориус.
