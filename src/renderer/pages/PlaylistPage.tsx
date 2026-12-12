@@ -6,6 +6,7 @@ import type { Track } from '../../shared/types'
 import { useUi } from '../store/ui'
 import { useLibrary } from '../store/library'
 import { usePlTracks, loadPlaylistTracks, reorderInPlaylist, renamePlaylist, deletePlaylist } from '../store/playlists'
+import { playlistKey } from '../store/playlistLogic'
 import { useDownloads } from '../store/downloads'
 import { player } from '../store/playerInstance'
 import { Cover } from '../ui/Cover'
@@ -20,13 +21,20 @@ type Sort = 'default' | 'title' | 'artist' | 'added'
 export function PlaylistPage() {
   const phone = isPhone()
   const ref = useUi((s) => s.playlist)
-  const p = useLibrary((s) => s.playlists.find((x) => x.id === ref?.id && x.ownerId === ref?.ownerId)) ?? ref
-  const tracks = usePlTracks((s) => (p ? s.byId[p.id] : undefined))
-  const loading = usePlTracks((s) => (p ? s.loading[p.id] : false))
+  const key = ref ? playlistKey(ref) : ''
+  const p = useLibrary((s) => s.playlists.find((x) => playlistKey(x) === key)) ?? ref
+  const tracks = usePlTracks((s) => s.byId[key])
+  const loading = usePlTracks((s) => s.loading[key])
   const [q, setQ] = useState('')
   const [phoneSort, setPhoneSort] = useState<Sort>('default')
-  const [err, setErr] = useState('')
-  useEffect(() => { if (p) loadPlaylistTracks(p).catch((e) => setErr((e as Error).message)) }, [p?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [failure, setFailure] = useState<{ key: string; message: string }>()
+  const err = failure?.key === key ? failure.message : ''
+  useEffect(() => {
+    let active = true
+    if (ref) void loadPlaylistTracks(ref).then(() => { if (active) setFailure(undefined) })
+      .catch((e) => { if (active) setFailure({ key, message: (e as Error).message }) })
+    return () => { active = false }
+  }, [ref, key])
 
   const list = useMemo(() => {
     let l: Track[] = tracks ?? []
@@ -46,7 +54,7 @@ export function PlaylistPage() {
     if (name?.trim() && name.trim() !== p!.title) await renamePlaylist(p!, name.trim())
   }
   async function remove() {
-    if (await confirmAsk(`Удалить плейлист «${p!.title}»?`, 'Удалить', true)) { await deletePlaylist(p!); useUi.getState().go('playlists') }
+    if (await confirmAsk(`Удалить плейлист «${p!.title}»?`, 'Удалить', true) && await deletePlaylist(p!)) useUi.getState().go('playlists')
   }
 
   return (
@@ -61,7 +69,7 @@ export function PlaylistPage() {
           <div className="btns">
             <button className="btn-s g" onClick={() => void playPlaylist(p)}><I.IPlay size={14} />Играть</button>
             <button className="btn-s" onClick={() => void playPlaylist(p, true)}><I.IShuffle size={14} />Перемешать</button>
-            {!p.sc && !p.local && <button className="btn-s" onClick={() => tracks && void useDownloads.getState().start(tracks)}><I.IDown size={14} />Скачать всё</button>}
+            {!p.sc && !p.local && <button className="btn-s" disabled={!tracks?.some((t) => t.available)} onClick={() => tracks && void useDownloads.getState().start(tracks)}><I.IDown size={14} />Скачать всё</button>}
             {(p.sc || p.local) && tracks && <PlaylistActions title={p.title} tracks={tracks} local={!!p.sc} />}
             {p.isMine && <button className="btn-s" onClick={() => void edit()}>Переименовать</button>}
             {p.isMine && <button className="btn-s" onClick={() => void remove()}>Удалить</button>}

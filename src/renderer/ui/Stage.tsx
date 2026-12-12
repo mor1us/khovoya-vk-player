@@ -152,11 +152,11 @@ export function Stage() {
             </div>
           </div>
           <ScComments track={cur} pos={pos} />
-          <Waveform id={cur.id} track={cur} progress={dur ? pos / dur : 0} onSeek={(f) => player.getState().seek(f * dur)} className="wf nodrag" />
+          <Waveform key={cur.id} id={cur.id} track={cur} progress={dur ? pos / dur : 0} onSeek={(f) => player.getState().seek(f * dur)} dragSeek={dur > 0} className="wf nodrag" />
           <div className="times"><span>{fmtTime(pos)}</span><b className={fading && !loading ? 'now' : ''} role="status">{loading ? 'Загружаю трек…' : playerHooks.crossfadeSec ? `⤨ кроссфейд ${playerHooks.crossfadeSec} с` : 'без кроссфейда'}</b><span>{fmtTime(dur)}</span></div>
           <div className="ctl nodrag"><Controls reactions /></div>
           <div className="vol nodrag">
-            <button className="ic" onClick={() => player.getState().setVolume(volume > 0 ? 0 : 0.8)} title="Звук">{volume > 0 ? <I.IVol size={18} /> : <I.IMute size={18} />}</button>
+            <button className="ic" onClick={() => player.getState().toggleMute()} title={volume > 0 ? 'Выключить звук' : 'Включить звук'}>{volume > 0 ? <I.IVol size={18} /> : <I.IMute size={18} />}</button>
             <input type="range" min={0} max={1} step={0.01} value={volume} onWheel={wheelVolume} title={`Громкость ${Math.round(volume * 100)}% · колёсико мыши тоже работает`} onChange={(e) => player.getState().setVolume(+e.target.value)} />
             <QueueBtn />
           </div>
@@ -180,7 +180,7 @@ export function MiniBar() {
       <div className="mright">
         {cur && <><span className="muted" style={{ font: '500 11px var(--M)' }}>{fmtTime(pos)}</span><Waveform key={cur.id} id={cur.id} track={cur} n={36} progress={dur ? pos / dur : 0} onSeek={(f) => player.getState().seek(f * dur)} dragSeek={dur > 0} /></>}
         <QueueBtn />
-        <button className="ic" onClick={() => player.getState().setVolume(volume > 0 ? 0 : 0.8)} title={volume > 0 ? 'Выключить звук' : 'Включить звук'}>{volume > 0 ? <I.IVol size={18} /> : <I.IMute size={18} />}</button>
+        <button className="ic" onClick={() => player.getState().toggleMute()} title={volume > 0 ? 'Выключить звук' : 'Включить звук'}>{volume > 0 ? <I.IVol size={18} /> : <I.IMute size={18} />}</button>
         <input className="mvol" type="range" min={0} max={1} step={0.01} value={volume} onWheel={wheelVolume} title={`Громкость ${Math.round(volume * 100)}%`} onChange={(e) => player.getState().setVolume(+e.target.value)} />
       </div>
     </div>

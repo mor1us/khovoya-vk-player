@@ -23,6 +23,7 @@ import { UpdateBanner } from './ui/UpdateBanner'
 import { Tooltips } from './ui/Tooltip'
 import { bindDownloads } from './store/downloads'
 import { useArtistSubscriptions } from './store/artistSubscriptions'
+import { clearPlaylistCache } from './store/playlists'
 
 let booted = false
 function boot() {
@@ -37,7 +38,7 @@ function boot() {
   playerHooks.trackChange.push(w.onTrackChange)
   playerHooks.queueLow.push((r) => void w.onQueueLow(r))
   playerHooks.notice.push((m) => useUi.getState().toast(m))
-  playerHooks.trackChange.push((_p, n) => { if (n) { useHistory.getState().add(n); useStats.getState().played(n.id) } })
+  playerHooks.trackStart.push((track) => { useHistory.getState().add(track); useStats.getState().played(track.id) })
   setInterval(() => { if (player.getState().playing) player.getState().persist() }, 5000)
   window.addEventListener('beforeunload', () => player.getState().persist())
   window.api.on('sys:state', (s: { background: boolean }) => {
@@ -131,7 +132,8 @@ export function App() {
   async function logout() {
     await window.api.invoke('auth:logout')
     player.getState().pause()
-    useLibrary.setState({ mine: [], mineLoaded: false, playlists: [] })
+    useLibrary.getState().resetAccount()
+    clearPlaylistCache()
     useUi.getState().setSession({ loggedIn: false })
   }
 

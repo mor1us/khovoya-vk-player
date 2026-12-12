@@ -96,6 +96,26 @@ export function pickBatch(o: Opts): Track[] {
  * считает, а не подбирает. Берём отрезками по одному-два, начиная со случайной стороны;
  * когда одна сторона кончилась, остаток второй идёт подряд.
  */
+/** Когда одной пачки уже хватает, даём второму сервису ещё немного времени на ответ. */
+export function waitForWavePair<T>(requests: [Promise<T[]>, Promise<T[]>], enough: number, graceMs = 1500): Promise<[T[], T[]]> {
+  return new Promise((resolve) => {
+    const batches: [T[], T[]] = [[], []]
+    let remaining = 2
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    const finish = () => {
+      clearTimeout(timeout)
+      resolve([batches[0], batches[1]])
+    }
+    requests.forEach((request, index) => {
+      void request.catch(() => [] as T[]).then((tracks) => {
+        batches[index] = tracks
+        if (--remaining === 0) finish()
+        else if (tracks.length >= enough) timeout = setTimeout(finish, graceMs)
+      })
+    })
+  })
+}
+
 export function blend<T>(a: T[], b: T[], rnd: () => number): T[] {
   const out: T[] = []
   const at = [0, 0]

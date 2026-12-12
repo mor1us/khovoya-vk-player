@@ -23,13 +23,9 @@ jobs:
         run: npm run check
       - name: Проверить, выпущена ли уже эта версия
         id: ver
-        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          V=$(node -p "require('./package.json').version")
-          echo "version=$V" >> $GITHUB_OUTPUT
-          if gh release view "v$V" >/dev/null 2>&1; then echo "exists=true" >> $GITHUB_OUTPUT; else echo "exists=false" >> $GITHUB_OUTPUT; fi
+        run: node --experimental-strip-types dev/release-status.mts
       - name: Сборка и выпуск
         if: steps.ver.outputs.exists == 'false'
         env:

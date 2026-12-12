@@ -8,6 +8,7 @@ type Dl = {
   refresh(): Promise<void>
   start(tracks: Track[]): Promise<void>
   cancel(id: string): Promise<void>
+  retry(id: string): Promise<void>
 }
 
 export const useDownloads = create<Dl>((set) => ({
@@ -24,7 +25,11 @@ export const useDownloads = create<Dl>((set) => ({
     await window.api.invoke('dl:start', ok)
     useUi.getState().toast(ok.length === 1 ? `Скачиваю «${ok[0].title}»` : `Скачиваю ${ok.length} треков`)
   },
-  async cancel(id) { await window.api.invoke('dl:cancel', id) }
+  async cancel(id) { await window.api.invoke('dl:cancel', id) },
+  async retry(id) {
+    try { await window.api.invoke('dl:retry', id) }
+    catch { useUi.getState().toast('Не получилось повторить скачивание') }
+  }
 }))
 
 let bound = false

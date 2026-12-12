@@ -26,6 +26,7 @@
 .wf{height:46px;display:flex;align-items:center;gap:3px;cursor:pointer;padding-top:18px;box-sizing:content-box}
 .wf i{flex:1;border-radius:3px;background:#2a2a2a;min-width:2px}
 .wf i.p{background:var(--g)}
+.wf[role=slider]{touch-action:none}
 .times{display:flex;justify-content:space-between;font:500 12px var(--M);color:var(--t2);margin-top:6px}
 .times b{color:var(--t3);font-weight:500}
 .times b.now{color:var(--g)}
@@ -91,6 +92,9 @@
 .menu button:hover .ico{color:var(--g)}
 .menu .sep{height:1px;background:var(--ln);margin:4px 2px}
 .menu .lbl{font:500 10.5px var(--M);color:var(--t3);padding:6px 12px 4px;text-transform:uppercase}
+.menu.track-menu{position:fixed;min-width:0;overflow:auto;overscroll-behavior:contain}
+.menu.track-menu button{overflow-wrap:anywhere}
+.menu.track-menu button[aria-expanded=true]>svg{transform:rotate(90deg)}
 /* своя подсказка вместо системной белой */
 .tip{position:fixed;z-index:80;pointer-events:none;-webkit-app-region:no-drag;max-width:300px;white-space:pre-line;background:var(--p1);border:1px solid var(--ln);border-radius:9px;padding:7px 11px;font:500 12px/1.45 var(--B);color:var(--text);box-shadow:0 10px 24px rgba(0,0,0,.55);animation:tin .12s ease-out}
 .toasts{-webkit-app-region:no-drag;position:absolute;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:60}

@@ -30,8 +30,9 @@ function runFfmpeg(args: string[], onProgress: (sec: number) => void, signal?: A
     signal?.addEventListener('abort', () => p.kill())
     p.on('error', (e) => reject(e))
     p.on('close', (code) => {
-      if (signal?.aborted) { try { unlinkSync(args[args.length - 1]) } catch { /* нет файла */ } return reject(new Error('Отменено')) }
-      if (code === 0) resolve()
+      if (code !== 0 || signal?.aborted) { try { unlinkSync(args[args.length - 1]) } catch { /* нет файла */ } }
+      if (signal?.aborted) reject(new Error('Отменено'))
+      else if (code === 0) resolve()
       else reject(new Error(err.includes('403') || err.includes('404') ? 'Ссылка устарела — попробуй ещё раз' : 'Не удалось скачать трек'))
     })
   })

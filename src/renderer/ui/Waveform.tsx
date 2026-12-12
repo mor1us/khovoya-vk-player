@@ -7,19 +7,19 @@ const realCache = new Map<string, number[]>()
 
 function useRealBars(track: Track | undefined, n: number): number[] | null {
   const key = track ? `${track.id}:${n}` : ''
-  const [bars, setBars] = useState<number[] | null>(() => (key ? realCache.get(key) ?? null : null))
+  const [result, setResult] = useState<{ key: string; bars: number[] }>()
   useEffect(() => {
-    setBars(key ? realCache.get(key) ?? null : null)
     if (!track || track.src !== 'sc' || !track.wave || realCache.has(key)) return
     let alive = true
     window.api.invoke('sc:waveform', track, n).then((b) => {
       if (!b?.length) return
-      realCache.set(key, stretchBars(b))
-      if (alive) setBars(realCache.get(key)!)
+      const bars = stretchBars(b)
+      realCache.set(key, bars)
+      if (alive) setResult({ key, bars })
     }).catch(() => {})
     return () => { alive = false }
-  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  return bars
+  }, [key, track, n])
+  return result?.key === key ? result.bars : realCache.get(key) ?? null
 }
 
 /** Волна над временем: у треков SoundCloud — настоящая громкость, у остальных — рисунок по id трека. */

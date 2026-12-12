@@ -89,6 +89,7 @@ export type IpcMap = {
   'dl:start': (tracks: Track[]) => void
   'dl:list': () => DownloadJob[]
   'dl:cancel': (id: string) => void
+  'dl:retry': (id: string) => void
   /** Адрес скачанного файла (khvoya-media://…) или null, если его нет. */
   'dl:localPath': (id: string) => string | null
   'dl:openFolder': (id?: string) => void
@@ -97,6 +98,7 @@ export type IpcMap = {
   'settings:get': () => Settings
   'settings:set': (patch: Partial<Settings>) => Settings
   'settings:pickDir': () => string | null
+  'settings:shortcutFailures': () => string[]
   'win:min': () => void
   'win:max': () => void
   'win:close': () => void
@@ -135,8 +137,8 @@ export const IPC = {
   'scacc:me': true, 'scacc:login': true, 'scacc:logout': true, 'scacc:likes': true, 'scacc:playlists': true, 'scacc:playlistTracks': true, 'scacc:feed': true, 'scacc:like': true,
   'scl:get': true, 'scl:set': true, 'lpl:get': true, 'lpl:set': true,
   'wave:get': true, 'wave:set': true,
-  'dl:start': true, 'dl:list': true, 'dl:cancel': true, 'dl:localPath': true, 'dl:openFolder': true,
-  'settings:get': true, 'settings:set': true, 'settings:pickDir': true,
+  'dl:start': true, 'dl:list': true, 'dl:cancel': true, 'dl:retry': true, 'dl:localPath': true, 'dl:openFolder': true,
+  'settings:get': true, 'settings:set': true, 'settings:pickDir': true, 'settings:shortcutFailures': true,
   'win:min': true, 'win:max': true, 'win:close': true, 'win:reload': true, 'screamer:play': true,
   'app:log': true, 'discord:update': true,
   'upd:state': true, 'upd:check': true, 'upd:download': true, 'upd:install': true

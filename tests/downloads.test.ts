@@ -4,11 +4,11 @@ import type { Track } from '../src/shared/types'
 
 const tr = (i: number, url = 'https://cs/' + i + '.mp3'): Track => ({ id: 't' + i, ownerId: 1, vkId: i, title: 'T' + i, artist: 'A', duration: 100, url, available: true, coverUrl: i % 2 ? 'https://img/' + i : undefined })
 
-function setup(files = new Set<string>()) {
+function setup(files = new Set<string>(), dir = () => '/music') {
   const runs: { args: string[]; resolve: () => void; reject: (e: Error) => void; progress: (f: number) => void }[] = []
   const index = new Map<string, string>()
   const m = new DownloadManager({
-    dir: () => '/music',
+    dir,
     runFfmpeg: (args, onProgress) => new Promise<void>((resolve, reject) => { runs.push({ args, resolve: () => { files.add(args[args.length - 1]); resolve() }, reject, progress: onProgress }) }),
     fetchCover: async () => '/tmp/c.jpg',
     exists: (p) => files.has(p),
@@ -60,6 +60,19 @@ describe('DownloadManager', () => {
     m.enqueue([tr(1), tr(2), tr(3)]); await tick()
     m.cancel('t3')
     expect(m.list().find((j) => j.id === 't3')?.status).toBe('canceled')
+  })
+  it('frees the download slot after a directory error and retries the original SoundCloud track', async () => {
+    const dir = vi.fn().mockImplementationOnce(() => { throw new Error('папка недоступна') }).mockReturnValue('/music')
+    const { m, runs } = setup(new Set(), dir)
+    const track: Track = { ...tr(1), id: 'sc_1', src: 'sc' }
+    m.enqueue([track, tr(2), tr(3)])
+    await tick()
+    expect(m.list().find((j) => j.id === track.id)?.status).toBe('error')
+    expect(runs).toHaveLength(2)
+    m.retry(track.id)
+    runs[0].resolve()
+    await tick()
+    expect(runs[2].args).toContain(track.url)
   })
   it('unique file names for same artist/title', async () => {
     const { m, runs } = setup(new Set(['/music/A - T1.mp3']))

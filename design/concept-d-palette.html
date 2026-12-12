@@ -143,17 +143,4 @@ body{background:#000;font-family:var(--B);color:var(--text);overflow:hidden;heig
  </div>
 </section>
 </div></div>
-<script>
-function fit(){const s=Math.min(innerWidth/1400,innerHeight/860);const f=document.getElementById('fit');f.style.transform=`scale(${s})`;f.style.left=(innerWidth-1400*s)/2+'px';f.style.top=(innerHeight-860*s)/2+'px'}
-addEventListener('resize',fit);fit();
-let sd=11;const r=()=>(sd=(sd*9301+49297)%233280)/233280;
-const wf=document.getElementById('wf');for(let i=0;i<70;i++){const e=document.createElement('i');e.style.height=(8+Math.round((Math.sin(i/5)*.3+.5+r()*.45)*34))+'px';if(i<26)e.className='p';wf.appendChild(e)}
-const cr=[["c1c5c1","Для качалки","84 · 4 Ч"],["c4c2c4","Фонк","212 · 10 Ч"],["c6c3c6","Ночь","47 · 2 Ч"],["c3c7c3","В дорогу","63 · 3 Ч"],["c8c1c8","Катки с пацанами","120 · 6 Ч"]];
-document.getElementById('crates').innerHTML=cr.map(([c,t,s])=>`<div class="crate"><div class="stack"><b class="${c.slice(0,2)}"></b><b class="${c.slice(2,4)}"></b><b class="${c.slice(4,6)}"></b></div><div class="t">${t}</div><div class="s">${s}</div></div>`).join('');
-const mi=[["c5","Неон над городом","Ночной трамвай","из Волны","3:12",1],["c3","Тихий шум","Лес и бетон","похоже на «Холодный свет»","2:58"],["c2","Космос в окне","Мира Лин","новое для тебя","3:47"],["c4","Кислота","Дворы","ты лайкнул 3 их трека","2:21"]];
-document.getElementById('mini').innerHTML=mi.map(m=>`<div class="mi${m[5]?' hl':''}"><b class="${m[0]}"></b><div><div class="t">${m[1]}</div><div class="a">${m[2]}</div><div class="why">${m[3]}</div></div><span class="d">${m[4]}</span><span class="ic">↓</span></div>`).join('');
-const c=document.getElementById('wv'),x=c.getContext('2d');
-(function d(t){const w=c.width=c.clientWidth*2,h=c.height=c.clientHeight*2;x.clearRect(0,0,w,h);
-for(let k=0;k<7;k++){x.beginPath();for(let i=0;i<=w;i+=8){const y=h*.68+Math.sin(i/(150+k*28)+t/1400+k)*(22+k*7)+Math.sin(i/55+t/800)*4-k*10;i?x.lineTo(i,y):x.moveTo(i,y)}
-x.strokeStyle=`rgba(0,0,0,${.12+k*.04})`;x.lineWidth=2+k*.5;x.stroke()}requestAnimationFrame(d)})(0);
-</script></body></html>
+<script type="module" src="./concept-d-palette.ts"></script></body></html>

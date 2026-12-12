@@ -23,46 +23,83 @@ type Sc = {
   allLikes(): Track[]
   isLiked(id: string): boolean
   toggle(t: Track): Promise<boolean>
-  setLikes(t: Track[]): void
 }
 
 const strip = (t: Track): Track => ({ ...t, url: '' }) // ссылки на поток живут недолго — не храним
 export const asPlaylist = (p: ScPlaylistRef): Playlist => ({ id: p.id, ownerId: 0, title: p.title, count: p.count, coverUrls: p.cover ? [p.cover] : [], isMine: false, updatedAt: 0, sc: true, subtitle: p.mine ? 'твой плейлист SoundCloud' : p.author ? `SoundCloud · ${p.author}` : 'лайкнутый плейлист SoundCloud' })
 
+let accountRevision = 0
+let accountRequest = 0
+let feedRequest = 0
+let accountLikesRevision = 0
+let loadingLikes: Promise<Track[]> | null = null
+let localWrites: Promise<unknown> = Promise.resolve()
+const toggles = new Map<string, Promise<boolean>>()
+
+const withLike = (tracks: Track[], id: string, value?: Track) => {
+  const others = tracks.filter((t) => t.id !== id)
+  return value ? [value, ...others] : others
+}
+
 export const useSc = create<Sc>((set, get) => ({
   likes: [], accLikes: [], me: null, accPlaylists: [], feed: null, loaded: false, accError: '',
   async load() {
     if (get().loaded) return get().allLikes()
-    try { const likes = ((await window.api.invoke('scl:get')) ?? []).filter((t) => t?.src === 'sc'); set({ likes, loaded: true }) } catch { set({ loaded: true }) }
-    void get().loadAccount()
-    return get().allLikes()
+    if (loadingLikes) return loadingLikes
+    loadingLikes = window.api.invoke('scl:get').then((tracks) => {
+      set({ likes: (tracks ?? []).filter((t) => t?.src === 'sc'), loaded: true })
+      if (!get().me) void get().loadAccount()
+      return get().allLikes()
+    }).catch(() => get().allLikes()).finally(() => { loadingLikes = null })
+    return loadingLikes
   },
   async loadAccount(force) {
+    const request = ++accountRequest
+    const active = () => request === accountRequest
     try {
       const me = await window.api.invoke('scacc:me')
+      if (!active()) return
+      const changed = get().me?.id !== me?.id
+      if (changed) {
+        accountRevision++
+        set({ accLikes: [], accPlaylists: [], feed: null })
+      }
       set({ me, accError: '' })
-      if (!me) { set({ accLikes: [], accPlaylists: [], feed: null }); return }
-      if (!force && get().accLikes.length) return
-      const [likes, pls] = await Promise.all([
-        window.api.invoke('scacc:likes').catch((e) => { set({ accError: (e as Error).message }); return [] as Track[] }),
-        window.api.invoke('scacc:playlists').catch(() => [] as ScPlaylistRef[])
+      if (!me || (!force && !changed && get().accLikes.length)) return
+      const likesRevision = accountLikesRevision
+      const [likes, pls] = await Promise.allSettled([
+        window.api.invoke('scacc:likes'),
+        window.api.invoke('scacc:playlists')
       ])
-      set({ accLikes: likes, accPlaylists: pls.map(asPlaylist) })
-    } catch (e) { set({ accError: (e as Error).message }) }
+      if (!active()) return
+      if (likes.status === 'fulfilled' && likesRevision === accountLikesRevision) set({ accLikes: likes.value })
+      if (likes.status === 'rejected') set({ accError: (likes.reason as Error).message })
+      if (pls.status === 'fulfilled') set({ accPlaylists: pls.value.map(asPlaylist) })
+    } catch (e) { if (active()) set({ accError: (e as Error).message }) }
   },
   async loadFeed() {
     if (!get().me) return
+    const revision = accountRevision
+    const request = ++feedRequest
+    const active = () => revision === accountRevision && request === feedRequest
     set({ feed: null })
-    try { set({ feed: await window.api.invoke('scacc:feed') }) } catch (e) { set({ feed: [], accError: (e as Error).message }) }
+    try { const feed = await window.api.invoke('scacc:feed'); if (active()) set({ feed }) }
+    catch (e) { if (active()) set({ feed: [], accError: (e as Error).message }) }
   },
   async login() {
     const me = await window.api.invoke('scacc:login')
-    set({ me })
+    if (me?.id !== get().me?.id) {
+      accountRevision++
+      set({ accLikes: [], accPlaylists: [], feed: null })
+    }
+    set({ me, accError: '' })
     await get().loadAccount(true)
   },
   async logout() {
     await window.api.invoke('scacc:logout')
-    set({ me: null, accLikes: [], accPlaylists: [], feed: null })
+    accountRevision++
+    accountRequest++
+    set({ me: null, accLikes: [], accPlaylists: [], feed: null, accError: '' })
   },
   allLikes() {
     const acc = get().accLikes
@@ -70,19 +107,33 @@ export const useSc = create<Sc>((set, get) => ({
     return [...get().likes.filter((t) => !ids.has(t.id)), ...acc]
   },
   isLiked(id) { return get().likes.some((t) => t.id === id) || get().accLikes.some((t) => t.id === id) },
-  async toggle(t) {
-    await get().load()
-    const on = !get().isLiked(t.id)
-    const previousAccountLikes = get().accLikes
-    get().setLikes(on ? [strip(t), ...get().likes] : get().likes.filter((x) => x.id !== t.id))
-    if (get().me) { // вошёл в аккаунт — лайк ставим и на SoundCloud
-      set({ accLikes: on ? [strip(t), ...get().accLikes] : get().accLikes.filter((x) => x.id !== t.id) })
-      await window.api.invoke('scacc:like', t, on).catch((e) => {
-        set({ accLikes: previousAccountLikes })
-        throw new Error((on ? 'В Хвое лайк сохранён, а на SoundCloud — нет: ' : 'В Хвое лайк снят, а на SoundCloud — нет: ') + (e as Error).message)
+  toggle(t) {
+    const prior = toggles.get(t.id)
+    const revision = accountRevision
+    const result = (prior?.catch(() => {}) ?? Promise.resolve()).then(async () => {
+      const local = localWrites.then(async () => {
+        await get().load()
+        if (!get().loaded) throw new Error('Не удалось прочитать лайки Хвои')
+        const on = !get().isLiked(t.id)
+        const likes = withLike(get().likes, t.id, on ? strip(t) : undefined)
+        await window.api.invoke('scl:set', likes)
+        set({ likes })
+        return on
       })
-    }
-    return on
-  },
-  setLikes(likes) { set({ likes }); void window.api.invoke('scl:set', likes).catch(() => {}) }
+      localWrites = local.catch(() => {})
+      const on = await local
+      if (revision !== accountRevision || !get().me) return on
+      const previous = get().accLikes.find((item) => item.id === t.id)
+      accountLikesRevision++
+      set({ accLikes: withLike(get().accLikes, t.id, on ? strip(t) : undefined) })
+      try { await window.api.invoke('scacc:like', t, on) }
+      catch (e) {
+        if (revision === accountRevision) set({ accLikes: withLike(get().accLikes, t.id, previous) })
+        throw new Error((on ? 'В Хвое лайк сохранён, а на SoundCloud — нет: ' : 'В Хвое лайк снят, а на SoundCloud — нет: ') + (e as Error).message, { cause: e })
+      } finally { accountLikesRevision++ }
+      return on
+    }).finally(() => { if (toggles.get(t.id) === result) toggles.delete(t.id) })
+    toggles.set(t.id, result)
+    return result
+  }
 }))

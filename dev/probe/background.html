@@ -11,9 +11,6 @@
 <p>Гасим экран на минуту. Если счётчик дальше идёт и звук слышно — фон держится.</p>
 <p><a href="app.html" style="color:#39FF14">Открыть Хвою →</a></p>
 <audio id="a" loop src="tone.mp3"></audio>
-<script>
-  const a = document.getElementById('a'), t = document.getElementById('t')
-  document.getElementById('go').onclick = () => { a.play(); setInterval(() => { t.textContent = a.currentTime.toFixed(1) }, 200) }
-</script>
+<script type="module" src="./background.ts"></script>
 </body>
 </html>

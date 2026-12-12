@@ -1,3 +1,7 @@
+import type { Playlist } from '../../shared/types'
+
+export const playlistKey = (p: Playlist): string => `${p.local ? 'local' : p.sc ? 'sc' : 'vk'}:${p.ownerId}:${p.id}`
+
 /** Меняем интерфейс сразу, отправляем в ВК; при ошибке — откатываем. */
 export async function optimistic<T>(apply: () => T, commit: () => Promise<void>, rollback: (prev: T) => void): Promise<boolean> {
   const prev = apply()

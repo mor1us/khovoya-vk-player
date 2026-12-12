@@ -5,5 +5,5 @@
     "esModuleInterop": true, "baseUrl": ".",
     "paths": { "@shared/*": ["src/shared/*"], "@/*": ["src/renderer/*"] }
   },
-  "include": ["src/renderer/**/*", "src/shared/**/*", "src/preload/*.d.ts"]
+  "include": ["src/renderer/**/*", "src/shared/**/*", "src/preload/*.d.ts", "design/*.ts", "dev/probe/background.ts"]
 }

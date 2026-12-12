@@ -1,4 +1,5 @@
 import type { Playlist } from '../../shared/types'
+import { playlistKey } from './playlistLogic'
 
 /**
  * Где человек был. Одной вкладки мало: на вкладке «Плейлист» можно побывать десять раз
@@ -12,7 +13,8 @@ export type Spot = {
 }
 
 export const sameSpot = (a: Spot, b: Spot): boolean =>
-  a.tab === b.tab && a.submitted === b.submitted && (a.playlist?.id ?? null) === (b.playlist?.id ?? null) &&
+  a.tab === b.tab && a.submitted === b.submitted &&
+  (a.playlist ? playlistKey(a.playlist) : null) === (b.playlist ? playlistKey(b.playlist) : null) &&
   (a.artist?.name ?? null) === (b.artist?.name ?? null) && (a.artist?.id ?? null) === (b.artist?.id ?? null) && (a.artist?.src ?? null) === (b.artist?.src ?? null)
 
 const LIMIT = 30

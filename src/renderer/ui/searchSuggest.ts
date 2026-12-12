@@ -40,27 +40,23 @@ export function buildSuggest(q: string, vk: Track[], sc: string[], history: stri
 
 /** Подсказки с паузой 300 мс после последней буквы — чтобы не дёргать ВК на каждую букву. */
 export function useSuggest(q: string, open: boolean): Suggest[] {
-  const [items, setItems] = useState<Suggest[]>([])
+  const [result, setResult] = useState<{ query: string; items: Suggest[] }>()
+  const text = q.trim()
   useEffect(() => {
-    const text = q.trim()
-    if (!open || !text || /^https?:\/\//i.test(text)) { setItems(text ? [{ kind: 'search', q: text }] : []); return }
-    // строка «Искать …» всегда с тем, что сейчас в поле; остальное обновится после паузы
-    setItems((prev) => [{ kind: 'search', q: text }, ...prev.filter((x) => x.kind !== 'search')])
+    if (!open || !text || /^https?:\/\//i.test(text)) return
     let alive = true
-    const tm = setTimeout(async () => {
+    const tm = setTimeout(() => {
       const hist = readJson<string[]>('searchHistory', [])
-      // ВК показываем сразу, SoundCloud догружаем — без VPN в России он может не ответить
-      const scP = Promise.all([
-        window.api.invoke('sc:suggest', text).catch(() => [] as string[]),
-        window.api.invoke('sc:users', text).catch(() => [] as ScArtist[])
-      ])
-      const vk = await window.api.invoke('vk:search', text).then((r) => r.tracks).catch(() => [] as Track[])
-      if (!alive) return
-      setItems(buildSuggest(text, vk, [], hist, []))
-      const [sc, users] = await scP
-      if (alive && (sc.length || users.length)) setItems(buildSuggest(text, vk, sc, hist, users))
+      let vk: Track[] = []
+      let sc: string[] = []
+      let users: ScArtist[] = []
+      const publish = () => { if (alive) setResult({ query: text, items: buildSuggest(text, vk, sc, hist, users) }) }
+      publish()
+      void window.api.invoke('vk:search', text).then((r) => { vk = r.tracks; publish() }).catch(() => {})
+      void window.api.invoke('sc:suggest', text).then((r) => { sc = r; publish() }).catch(() => {})
+      void window.api.invoke('sc:users', text).then((r) => { users = r; publish() }).catch(() => {})
     }, 300)
     return () => { alive = false; clearTimeout(tm) }
-  }, [q, open])
-  return items
+  }, [text, open])
+  return open && result?.query === text ? result.items : text ? [{ kind: 'search', q: text }] : []
 }

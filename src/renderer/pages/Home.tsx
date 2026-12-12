@@ -32,13 +32,15 @@ function MixCrate({ m }: { m: Mix }) {
 
 function DailyRow() {
   const forYou = useLibrary((s) => s.forYou)
+  const failed = useLibrary((s) => s.forYouFailed)
   useEffect(() => { void useLibrary.getState().loadForYou(); void useMixes.getState().ensure() }, [])
   const daily = dailyOnly(forYou ?? [])
-  const loading = forYou === null
+  const loading = forYou === null && !failed
   const row = useHScroll()
   return (
     <div style={{ margin: '22px 0 18px' }}>
       <div className="h"><h3>Плейлисты дня</h3><span className="hr"><Arrows s={row} /></span></div>
+      {failed && <div className="empty-state">Не удалось загрузить плейлисты дня. <button className="btn-s" onClick={() => void useLibrary.getState().loadForYou(true)}>Повторить</button></div>}
       <div className="bigrow" ref={row.ref}>
         {daily.map((p, i) => <DailyCard key={`${p.ownerId}_${p.id}`} p={p} i={i} />)}
         {loading && [0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ flex: 'none', width: 184, height: 236, borderRadius: 18 }} />)}

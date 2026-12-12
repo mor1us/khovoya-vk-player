@@ -77,6 +77,14 @@ function scReleaseDate(track: { release_date?: unknown; release_year?: unknown; 
 const scPlayCount = (track: any): number | undefined =>
   track.reveal_stats !== false && Number.isSafeInteger(track.playback_count) && track.playback_count >= 0 ? track.playback_count : undefined
 const scUploadedAt = (track: any): number | undefined => track.created_at ? Math.floor(Date.parse(track.created_at) / 1000) || undefined : undefined
+const htmlEntities: Record<string, string> = { amp: '&', apos: "'", quot: '"', lt: '<', gt: '>', nbsp: ' ' }
+const cleanLabel = (value: unknown) => String(value ?? '').replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (original, entity: string) => {
+  const key = entity.toLowerCase()
+  if (!key.startsWith('#')) return Object.hasOwn(htmlEntities, key) ? htmlEntities[key] : original
+  const code = key.startsWith('#x') ? Number.parseInt(key.slice(2), 16) : Number(key.slice(1))
+  return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : original
+}).trim()
+const userAvatar = (value: unknown) => typeof value === 'string' && value ? value.replace('-large.', '-t200x200.') : undefined
 
 export function mapScTrack(r: any): Track | null {
   if (!r || r.kind !== 'track' || !r.id) return null
@@ -87,10 +95,10 @@ export function mapScTrack(r: any): Track | null {
     id: `sc_${r.id}`,
     ownerId: 0,
     vkId: Number(r.id),
-    title: String(r.title ?? '').trim() || 'Без названия',
-    artist: String(r.publisher_metadata?.artist || r.user?.username || '').trim() || 'Неизвестен',
+    title: cleanLabel(r.title) || 'Без названия',
+    artist: cleanLabel(r.publisher_metadata?.artist || r.user?.username) || 'Неизвестен',
     artistId: r.user?.id ? String(r.user.id) : undefined,
-    artistProfileName: r.user?.username ? String(r.user.username).trim() : undefined,
+    artistProfileName: cleanLabel(r.user?.username) || undefined,
     duration: Math.round((Number(r.full_duration || r.duration) || 0) / 1000),
     url: '',
     coverUrl: artwork(r),
@@ -458,7 +466,7 @@ export class SoundCloud {
     const j = await this.api('/search/users', { q: name, limit: 10 })
     const users: any[] = j?.collection ?? []
     const u = users.find((x) => String(x?.username ?? '').trim().toLowerCase() === key)
-    return u?.id ? { id: Number(u.id), avatar: u.avatar_url ? String(u.avatar_url).replace('-large.', '-t200x200.') : undefined, link: u.permalink_url, followers: Number(u.followers_count) || 0 } : null
+    return u?.id ? { id: Number(u.id), avatar: userAvatar(u.avatar_url), link: u.permalink_url, followers: Number(u.followers_count) || 0 } : null
   }
 
   /** Подписан ли ты на артиста SoundCloud. Без входа вопрос не имеет смысла. */
@@ -490,6 +498,8 @@ export class SoundCloud {
     if (!u.link && userId) {
       const profile = await this.api(`/users/${u.id}`).catch(() => null)
       if (isScUrl(String(profile?.permalink_url ?? ''))) u.link = profile.permalink_url
+      u.avatar = userAvatar(profile?.avatar_url)
+      if (Number.isSafeInteger(profile?.followers_count) && profile.followers_count >= 0) u.followers = profile.followers_count
     }
     const me = await this.me()
     if (!me) return { id: String(u.id), followed: false, cover: u.avatar, can: false, followers: u.followers, link: u.link }

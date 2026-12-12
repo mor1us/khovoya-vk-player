@@ -27,7 +27,8 @@ export type PlayerDeps = {
   onNotice?: (msg: string) => void
   onPlaybackError?: (t: Track, stage: 'load' | 'resolve' | 'playing', error?: unknown) => void
   /** Смена трека: listened — реально прошедшее время воспроизведения; seek делает сигнал ненадёжным. */
-  onTrackChange?: (prev: Track | null, next: Track | null, info: { listened: number; manual: boolean; broken?: boolean; sought?: boolean; completed?: boolean }) => void
+  onTrackChange?: (prev: Track | null, next: Track | null, info: { listened: number; manual: boolean; broken?: boolean; sought?: boolean; completed?: boolean; source: string }) => void
+  onTrackStart?: (track: Track) => void
   onQueueLow?: (remaining: number) => void
 }
 
@@ -50,6 +51,7 @@ export type PlayerState = {
   prev(): Promise<void>
   seek(s: number): void
   setVolume(v: number): void
+  toggleMute(): void
   toggleShuffle(): void
   cycleRepeat(): void
   append(tracks: Track[]): void
@@ -71,6 +73,8 @@ export function createPlayer(d: PlayerDeps): StoreApi<PlayerState> {
   let listenedSeconds = 0
   let signalStarted = false
   let signalSought = false
+  let signalSource = ''
+  let audibleVolume = 0.8
 
   function run(task: () => Promise<void>) {
     busy++
@@ -121,15 +125,17 @@ export function createPlayer(d: PlayerDeps): StoreApi<PlayerState> {
       fadeStartedFor = null
       pushRecent(target)
       set({ current: target, playing: true, position: startAt, duration: target.duration, rev: get().rev + 1 })
-      if (prev?.id !== target.id) {
+      if (prev?.id !== target.id || !signalStarted || signalTrackId !== target.id || signalSource !== get().source) {
         if (prev && signalTrackId === prev.id && signalStarted) {
-          d.onTrackChange?.(prev, target, { listened: listenedSeconds, manual: mode === 'manual', broken: false, sought: signalSought, completed })
+          d.onTrackChange?.(prev, target, { listened: listenedSeconds, manual: mode === 'manual', broken: false, sought: signalSought, completed, source: signalSource })
         }
         signalTrackId = target.id
         signalPosition = startAt
         listenedSeconds = 0
         signalStarted = true
         signalSought = false
+        signalSource = get().source
+        d.onTrackStart?.(target)
       } else {
         signalTrackId = target.id
         signalPosition = startAt
@@ -177,9 +183,11 @@ export function createPlayer(d: PlayerDeps): StoreApi<PlayerState> {
       if (!nxt) {
         const cur = s.current
         if (cur && signalTrackId === cur.id && signalStarted) {
-          d.onTrackChange?.(cur, null, { listened: listenedSeconds, manual: false, broken: false, sought: signalSought, completed: true })
+          d.onTrackChange?.(cur, null, { listened: listenedSeconds, manual: false, broken: false, sought: signalSought, completed: true, source: signalSource })
+          signalStarted = false
+          loadedId = null
         }
-        set({ playing: false })
+        set({ playing: false, position: 0 })
         return
       }
       loadedId = null // переход без кроссфейда
@@ -260,7 +268,13 @@ export function createPlayer(d: PlayerDeps): StoreApi<PlayerState> {
       }),
 
       seek(sec) { signalSought = true; signalPosition = sec; d.engine.seek(sec); set({ position: sec }); fadeStartedFor = null },
-      setVolume(v) { const x = Math.max(0, Math.min(1, v)); d.engine.setVolume(x); set({ volume: x }) },
+      setVolume(v) {
+        const volume = Math.max(0, Math.min(1, v))
+        if (volume > 0) audibleVolume = volume
+        d.engine.setVolume(volume)
+        set({ volume })
+      },
+      toggleMute() { get().setVolume(get().volume > 0 ? 0 : audibleVolume) },
       toggleShuffle() { const on = !get().shuffle; get().queue?.setShuffle(on, recent(), recentKeys()); set({ shuffle: on, rev: get().rev + 1 }) },
       cycleRepeat() {
         const r: Repeat = get().repeat === 'off' ? 'all' : get().repeat === 'all' ? 'one' : 'off'
@@ -273,16 +287,17 @@ export function createPlayer(d: PlayerDeps): StoreApi<PlayerState> {
       persist() {
         const s = get()
         if (!s.queue) return
-        d.storage.setItem('player', JSON.stringify({ queue: s.queue.toJSON(), position: s.position, volume: s.volume, shuffle: s.shuffle, repeat: s.repeat }))
+        d.storage.setItem('player', JSON.stringify({ queue: s.queue.toJSON(), position: s.position, volume: s.volume, audibleVolume, shuffle: s.shuffle, repeat: s.repeat }))
       },
       restore() {
-        type Saved = { queue: QueueJSON; position: number; volume: number; shuffle: boolean; repeat: Repeat }
+        type Saved = { queue: QueueJSON; position: number; volume: number; audibleVolume?: number; shuffle: boolean; repeat: Repeat }
         const j = parseJson<Saved | null>(d.storage.getItem('player'), null)
         if (!j?.queue) return
         const q = Queue.fromJSON(j.queue)
-        d.engine.setVolume(j.volume ?? 0.8)
+        if (j.audibleVolume && j.audibleVolume <= 1) audibleVolume = j.audibleVolume
+        get().setVolume(j.volume ?? 0.8)
         set({ queue: q, current: q.current(), playing: false, position: j.position ?? 0, duration: q.current()?.duration ?? 0,
-          volume: j.volume ?? 0.8, shuffle: !!j.shuffle, repeat: j.repeat ?? 'off', source: q.source, rev: get().rev + 1 })
+          shuffle: !!j.shuffle, repeat: j.repeat ?? 'off', source: q.source, rev: get().rev + 1 })
       }
     }
   })

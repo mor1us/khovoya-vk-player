@@ -55,6 +55,17 @@ describe('настройки поверх подставного хранили�
     st.set({ crossfadeSec: 5 })
     expect(got).toBe(5)
   })
+
+  it('при отказе записи сохраняет старые настройки и не уведомляет подписчиков', () => {
+    const s = slots()
+    const st = makeSettings({ read: s.settings.read, write: () => { throw new Error('диск недоступен') } }, s.migrations, def)
+    const initial = st.get()
+    const changes: number[] = []
+    st.onChange((settings) => changes.push(settings.crossfadeSec))
+    expect(() => st.set({ crossfadeSec: 8 })).toThrow('диск недоступен')
+    expect(st.get()).toEqual(initial)
+    expect(changes).toEqual([])
+  })
 })
 
 describe('Slot поверх памяти', () => {

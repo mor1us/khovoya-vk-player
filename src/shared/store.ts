@@ -22,14 +22,15 @@ export function makeSettings(slot: Slot<unknown>, migrations: Slot<Record<string
       if (cache) return cache
       const m = migrateSettings(slot.read(), migrations.read())
       cache = normalizeSettings(m.settings, def())
-      try { migrations.write(m.migrations); if (m.settings) slot.write(cache) } catch { /* не страшно */ }
+      try { if (m.settings) slot.write(cache); migrations.write(m.migrations) } catch { /* повторим миграцию при следующем запуске */ }
       return cache
     },
     set(patch: Partial<Settings>): Settings {
-      cache = normalizeSettings({ ...this.get(), ...patch }, def())
-      slot.write(cache)
-      listeners.forEach((f) => f(cache!))
-      return cache
+      const next = normalizeSettings({ ...this.get(), ...patch }, def())
+      slot.write(next)
+      cache = next
+      listeners.forEach((f) => f(next))
+      return next
     },
     onChange(f) { listeners.push(f) }
   }

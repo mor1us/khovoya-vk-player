@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Track, WaveMode, WaveProfile } from '../../shared/types'
 import { applyReaction, decayArtists, emptyProfile, reactionFor, seedsFor, undoDislike, type Reaction } from '../wave/profile'
-import { blend, pickBatch, uniqueByKey } from '../wave/picker'
+import { blend, pickBatch, uniqueByKey, waitForWavePair } from '../wave/picker'
 import { cryptoRandom, fisherYates } from '../player/shuffle'
 import { useLibrary } from './library'
 import { useSc } from './sc'
@@ -15,6 +15,7 @@ import { useLocalArtists } from './localArtists'
 import { useArtistSubscriptions, type ArtistService } from './artistSubscriptions'
 import { isPhone } from '../ui/layout'
 import { artistKey } from '../wave/profile'
+import type { PlayerDeps, PlayerState } from './player'
 
 export type WaveKind = 'vk' | 'sc' | 'both'
 
@@ -41,8 +42,6 @@ type Wave = {
 
 const recent = (): string[] => readJson<string[]>('recent', [])
 const recentKeys = (): string[] => readJson<string[]>('recentKeys', [])
-const isWave = () => player.getState().source.startsWith('wave:')
-let fetching = false
 
 function followedNames(source: ArtistService): string[] {
   if (isPhone()) return useLocalArtists.getState().artists.filter((artist) => artist.source === source).map((artist) => artist.name)
@@ -72,15 +71,19 @@ const startTune = readTune()
 const SRC = { daily: 4, fresh: 3, recSeed: 3, rec: 2, mood: 1, mine: 0 } as const
 
 /** Треки персональных подборок ВК («Для вас», «Открытия», «Новинки», «Плейлисты дня») — держим 30 минут. */
-let algo: { at: number; tracks: Track[] } | null = null
+let algo: { at: number; blocks: NonNullable<ReturnType<typeof useLibrary.getState>['forYou']>; tracks: Track[] } | null = null
 async function algoTracks(): Promise<Track[]> {
-  if (algo && Date.now() - algo.at < 30 * 60_000) return algo.tracks
   await useLibrary.getState().loadForYou()
-  const pls = (useLibrary.getState().forYou ?? []).flatMap((b) => b.playlists)
+  const blocks = useLibrary.getState().forYou
+  if (!blocks) return []
+  if (algo?.blocks === blocks && Date.now() - algo.at < 30 * 60_000) return algo.tracks
+  const pls = blocks.flatMap((b) => b.playlists)
     .filter((p) => /для вас|открыти|новинк|плейлист\s*дня/i.test(p.title)).slice(0, 8)
   const res = await Promise.allSettled(pls.map((p) => window.api.invoke('vk:playlistTracks', p)))
-  algo = { at: Date.now(), tracks: res.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])) }
-  return algo.tracks
+  if (blocks !== useLibrary.getState().forYou) return []
+  const tracks = res.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+  if (res.every((r) => r.status === 'fulfilled')) algo = { at: Date.now(), blocks, tracks }
+  return tracks
 }
 
 /** Любимые артисты: по реакциям в Волне, а если их мало — по «Моей музыке». */
@@ -197,18 +200,12 @@ async function scBatch(mode: WaveMode, profile: WaveProfile, size = 20, tune: Wa
   return pickBatch({ candidates: pool, mine: new Set(likes.map((t) => t.id)), mineKeys: likes.map(trackKey), mode, profile, recent: recent(), recentKeys: recentKeys(), now, rnd: cryptoRandom, size, followedArtists, boost: (t) => tuneBoost(t, tune, { now, moodHits: extra, source }) })
 }
 
-async function batchFor(kind: WaveKind, size = 20): Promise<Track[]> {
-  const out = await collect(kind, size)
-  useStats.getState().fromWave(out.map((t) => t.id)) // чтобы потом видеть, как часто трек приносила Волна
-  return out
-}
-
 async function collect(kind: WaveKind, size: number): Promise<Track[]> {
   const w = useWave.getState()
   if (kind === 'sc') return scBatch(w.mode, w.profile, size)
   if (kind === 'both') {
     // просим у каждой стороны целую пачку и режем после сплетения: если одна промолчала, вторая закроет всю Волну
-    const [v, c] = await Promise.all([batch(w.mode, w.profile, size * 2).catch(() => [] as Track[]), scBatch(w.mode, w.profile, size * 2).catch(() => [] as Track[])])
+    const [v, c] = await waitForWavePair([batch(w.mode, w.profile, size * 2), scBatch(w.mode, w.profile, size * 2)], size)
     return uniqueByKey(blend(v, c, cryptoRandom), trackKey).slice(0, size)
   }
   return batch(w.mode, w.profile, size)
@@ -241,11 +238,12 @@ export const useWave = create<Wave>((set, get) => ({
     if (kind === 'vk') return get().start()
     set({ loadingKind: kind })
     try {
-      const b = await batchFor(kind)
+        const b = await collect(kind, 20)
       if (!b.length) {
         const st = await window.api.invoke('sc:status').catch(() => ({ ok: true } as { ok: boolean; message?: string }))
         throw new Error(!st.ok && st.message ? st.message : kind === 'sc' ? 'SoundCloud сейчас ничего не отдал. Попробуй ещё раз чуть позже' : 'Не получилось собрать Волну')
       }
+        useStats.getState().fromWave(b.map((track) => track.id))
       await player.getState().playList(b, b[0].id, `wave:${kind}`)
     } finally { set({ loadingKind: null }) }
   },
@@ -314,22 +312,31 @@ export const useWave = create<Wave>((set, get) => ({
 }))
 
 /** Подключение Волны к плееру: реакции при смене трека и подгрузка, когда очередь кончается. */
-export function bindWave() {
+export function bindWave(loadBatch = (kind: WaveKind) => collect(kind, 20), playback: Pick<typeof player, 'getState'> = player) {
+  const inFlight = new WeakSet<NonNullable<PlayerState['queue']>>()
+  const onTrackChange: NonNullable<PlayerDeps['onTrackChange']> = (prev, _next, info) => {
+    if (!prev || !info.source.startsWith('wave:')) return
+    if (useWave.getState().profile.banned.includes(prev.id) || (useWave.getState().profile.bannedKeys ?? []).includes(trackKey(prev))) return
+    // В свёрнутом окне музыка играет сама — это не выбор, вес артисту за это не идёт
+    const r = reactionFor(prev, { ...info, background: useUi.getState().background })
+    if (r) useWave.getState().react(prev, r)
+  }
   return {
-    onTrackChange(prev: Track | null, _next: Track | null, info: { listened: number; manual: boolean; broken?: boolean; sought?: boolean; completed?: boolean }) {
-      if (!prev || !isWave()) return
-      if (useWave.getState().profile.banned.includes(prev.id) || (useWave.getState().profile.bannedKeys ?? []).includes(trackKey(prev))) return
-      // в свёрнутом окне музыка играет сама — это не выбор, вес артисту за это не идёт
-      const r = reactionFor(prev, { ...info, background: useUi.getState().background })
-      if (r) useWave.getState().react(prev, r)
-    },
+    onTrackChange,
     async onQueueLow(remaining: number) {
-      if (!isWave() || remaining > 5 || fetching) return
-      fetching = true
+      const { source, queue } = playback.getState()
+      if (!queue || !source.startsWith('wave:') || remaining > 5 || inFlight.has(queue)) return
+      inFlight.add(queue)
       try {
-        const b = await batchFor(kindOf(player.getState().source))
-        if (b.length) player.getState().append(b)
-      } finally { fetching = false }
+        const tracks = await loadBatch(kindOf(source))
+        const current = playback.getState()
+        if (current.queue === queue && tracks.length) {
+          current.append(tracks)
+          useStats.getState().fromWave(tracks.map((track) => track.id))
+        }
+      } catch {
+        void window.api.invoke('app:log', `волна: не удалось пополнить очередь (${kindOf(source)})`).catch(() => {})
+      } finally { inFlight.delete(queue) }
     }
   }
 }

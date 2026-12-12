@@ -274,6 +274,7 @@ async function setup() {
   handle('dl:start', (tracks: Track[]) => dl.enqueue(tracks))
   handle('dl:list', () => dl.list())
   handle('dl:cancel', (id: string) => dl.cancel(id))
+  handle('dl:retry', (id) => dl.retry(id))
   handle('dl:localPath', (id: string) => (dl.localPath(id) ? `${MEDIA_SCHEME}://local/${encodeURIComponent(id)}` : null))
   handle('dl:openFolder', (id?: string) => { const p = id ? dl.localPath(id) : null; if (p) shell.showItemInFolder(p); else void shell.openPath(settings.get().downloadDir) })
   handle('vk:captchaAnswer', (key: string) => captcha.answer(key))
@@ -319,9 +320,12 @@ async function setup() {
   applyDiscord()
   settings.onChange(applyDiscord)
   let shortcuts: string[] = []
+  let shortcutFailures: string[] = []
+  handle('settings:shortcutFailures', () => shortcutFailures)
   const applyShortcuts = () => {
     shortcuts.forEach((accelerator) => globalShortcut.unregister(accelerator))
     shortcuts = []
+    shortcutFailures = []
     const bindings = [
       [settings.get().previousTrackShortcut, 'previous'],
       [settings.get().nextTrackShortcut, 'next'],
@@ -330,11 +334,13 @@ async function setup() {
       [settings.get().dislikeTrackShortcut, 'dislike']
     ] as const
     for (const [accelerator, command] of bindings) {
-      if (!accelerator || accelerator.toUpperCase() === 'F5' || shortcuts.includes(accelerator)) continue
+      if (!accelerator) continue
+      if (accelerator.toUpperCase() === 'F5' || shortcuts.includes(accelerator)) { shortcutFailures.push(command); continue }
       try {
         if (globalShortcut.register(accelerator, () => win?.webContents.send('tray:cmd', command))) shortcuts.push(accelerator)
-        else log(`Не удалось включить сочетание клавиш «${accelerator}»`)
+        else { shortcutFailures.push(command); log(`Не удалось включить сочетание клавиш «${accelerator}»`) }
       } catch (e) {
+        shortcutFailures.push(command)
         log(`Не удалось включить сочетание клавиш «${accelerator}»: ${(e as Error).message}`)
       }
     }

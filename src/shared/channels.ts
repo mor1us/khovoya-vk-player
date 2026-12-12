@@ -27,6 +27,8 @@ export function registerCore(c: CoreCtx, handle: Handle) {
   handle('vk:artistTracksPage', async (artist) => ({ tracks: await c.api().artistTracks(artist) }))
   handle('vk:artistSearch', async (query) => (await c.api().search(query)).tracks)
   handle('sc:artistTracksPage', () => ({ tracks: [] }))
+  handle('dl:retry', () => undefined)
+  handle('settings:shortcutFailures', () => [])
   handle('artists:follow', () => null)
   handle('auth:logout', () => c.logout())
   handle('auth:session', () => c.session())

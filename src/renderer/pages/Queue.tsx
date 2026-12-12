@@ -12,6 +12,7 @@ import * as I from '../ui/icons'
 /** «Сейчас играет из …» и «Далее в очереди». Нажатие на трек — переход к нему в очереди. */
 export function Queue() {
   const cur = usePlayer((s) => s.current)
+  const playing = usePlayer((s) => s.playing)
   const source = usePlayer((s) => s.source)
   const rev = usePlayer((s) => s.rev)
   const queue = usePlayer((s) => s.queue)
@@ -26,7 +27,7 @@ export function Queue() {
       <div className="qh">
         {cur && <Cover className="qcv" url={cur.coverUrl} seed={cur.id} />}
         <div style={{ minWidth: 0 }}>
-          <div className="qk">{source ? `СЕЙЧАС ИГРАЕТ ИЗ ${kind.toUpperCase()}` : 'ОЧЕРЕДЬ'}</div>
+          <div className="qk">{source ? `${playing ? 'ИГРАЕТ ИЗ' : 'ИСТОЧНИК'} ${kind.toUpperCase()}` : 'ОЧЕРЕДЬ'}</div>
           {source
             ? <button className={'qn' + (link ? '' : ' nolink')} disabled={!link} title={link ? 'Перейти' : undefined} onClick={() => openSource(source)}>{name}{link && <span className="ar">→</span>}</button>
             : <div className="qn nolink">Пусто</div>}
@@ -36,7 +37,7 @@ export function Queue() {
       </div>
       {cur ? (
         <>
-          <div className="rows qcur"><TrackRow track={cur} index={0} why="играет сейчас" onPlay={() => void player.getState().toggle()} /></div>
+          <div className="rows qcur"><TrackRow track={cur} index={0} why={playing ? 'играет сейчас' : 'на паузе'} onPlay={() => void player.getState().toggle()} /></div>
           <div className="h" style={{ margin: '18px 0 8px' }}><h3>Далее в очереди</h3><span className="muted" style={{ font: '500 11px var(--M)' }}>{next.length} {plural(next.length, 'трек', 'трека', 'треков')}</span></div>
           {next.length
             ? <VirtualTrackList tracks={next} showSrc onPlay={(t) => void player.getState().jump(t.id)} />

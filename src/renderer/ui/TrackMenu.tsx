@@ -8,10 +8,11 @@ import { useUi } from '../store/ui'
 import { mainName } from './Artists'
 import { useDownloads } from '../store/downloads'
 import { player } from '../store/playerInstance'
-import { addToPlaylist, createPlaylistWith } from '../store/playlists'
+import { addToPlaylist, createPlaylistWith, removeFromPlaylist } from '../store/playlists'
+import { playlistKey } from '../store/playlistLogic'
 import { canOpenSource, openSource } from '../store/sourceNav'
 import { sourceParts } from './source'
-import { SrcBadge } from './TrackRow'
+import { SrcBadge } from './SrcBadge'
 import * as I from './icons'
 
 type M = { tracks: Track[]; x: number; y: number; ctxPlaylist?: Playlist } | null
@@ -24,15 +25,15 @@ export function openTrackMenu(e: React.MouseEvent, tracks: Track[], ctxPlaylist?
 
 export function TrackMenu() {
   const m = useMenu((s) => s.m)
-  const playlists = useLibrary((s) => s.playlists.filter((p) => p.isMine))
-  const [sub, setSub] = useState(false)
+  const playlists = useLibrary((s) => s.playlists)
+  const [expandedFor, setExpandedFor] = useState<M>(null)
+  const sub = !!m && expandedFor === m
   useEffect(() => {
-    setSub(false)
     if (!m) return
     const close = () => useMenu.getState().open(null)
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
-    window.addEventListener('click', close); window.addEventListener('blur', close); window.addEventListener('keydown', esc)
-    return () => { window.removeEventListener('click', close); window.removeEventListener('blur', close); window.removeEventListener('keydown', esc) }
+    window.addEventListener('click', close); window.addEventListener('blur', close); window.addEventListener('keydown', esc); window.addEventListener('resize', close)
+    return () => { window.removeEventListener('click', close); window.removeEventListener('blur', close); window.removeEventListener('keydown', esc); window.removeEventListener('resize', close) }
   }, [m])
   if (!m) return null
   const { tracks } = m
@@ -47,23 +48,23 @@ export function TrackMenu() {
   const vkOnly = tracks.every((t) => t.src !== 'sc') // в ВК можно добавить только треки ВК
   const toast = useUi.getState().toast
   const run = (f: () => Promise<unknown> | void) => { useMenu.getState().open(null); Promise.resolve(f()).catch((e) => toast((e as Error).message)) }
-  const left = Math.min(m.x, window.innerWidth - 240), top = Math.min(m.y, window.innerHeight - 320)
+  const width = Math.min(256, window.innerWidth - 16)
+  const left = Math.max(8, Math.min(m.x, window.innerWidth - width - 8))
+  const top = Math.max(8, Math.min(m.y, window.innerHeight - 328))
   return (
-    <div className="menu" style={{ left, top, position: 'fixed' }} onClick={(e) => e.stopPropagation()}>
+    <div className="menu track-menu" style={{ left, top, width, maxHeight: window.innerHeight - top - 8 }} onClick={(e) => e.stopPropagation()}>
       {tracks.length > 1 && <div className="lbl">Выбрано: {tracks.length}</div>}
       <button onClick={() => run(() => player.getState().append(tracks.filter((t) => t.available)))}><span className="ico"><I.IQueue size={15} /></span>В конец очереди</button>
       {one && vkOnly && <button onClick={() => run(async () => {
         toast(await useWave.getState().toggleLike(one))
       })}><span className="ico"><I.IHeart size={15} on={inMine} /></span>{inMine ? 'Убрать из моей музыки' : 'Добавить в мою музыку'}</button>}
-      <button onClick={() => setSub(!sub)}><span className="ico"><I.IPlus size={15} /></span>Добавить в плейлист {sub ? '⌄' : '›'}</button>
+      <button aria-expanded={sub} onClick={() => setExpandedFor(sub ? null : m)}><span className="ico"><I.IPlus size={15} /></span>Добавить в плейлист <I.IForward size={14} /></button>
       {sub && <div className="sub">
         {vkOnly && <button onClick={() => run(async () => { const name = await ask('Новый плейлист ВК', '', 'Создать'); if (name) await createPlaylistWith(name, tracks) })}><span className="ico"><I.IPlus size={15} /></span>Новый плейлист ВК</button>}
         <button onClick={() => run(async () => { const name = await ask('Новый плейлист Хвои (ВК + SoundCloud)', '', 'Создать'); if (name) await createPlaylistWith(name, tracks, true) })}><span className="ico"><I.IPlus size={15} /></span>Новый плейлист Хвои</button>
-        {playlists.filter((p) => vkOnly || p.local).map((p) => <button key={p.id} onClick={() => run(() => addToPlaylist(p, tracks))}>{p.local ? <span className="khb">ХВОЯ</span> : <span className="ico" />}{p.title}</button>)}
+        {playlists.filter((p) => p.isMine && (vkOnly || p.local)).map((p) => <button key={playlistKey(p)} onClick={() => run(() => addToPlaylist(p, tracks))}>{p.local ? <span className="khb">ХВОЯ</span> : <span className="ico" />}{p.title}</button>)}
       </div>}
-      {m.ctxPlaylist?.isMine && <button onClick={() => run(async () => {
-        const { removeFromPlaylist } = await import('../store/playlists'); await removeFromPlaylist(m.ctxPlaylist!, tracks)
-      })} className="bad"><span className="ico"><I.IX size={14} /></span>Убрать из этого плейлиста</button>}
+      {m.ctxPlaylist?.isMine && <button onClick={() => run(() => removeFromPlaylist(m.ctxPlaylist!, tracks))} className="bad"><span className="ico"><I.IX size={14} /></span>Убрать из этого плейлиста</button>}
       <div className="sep" />
       <button onClick={() => run(() => useDownloads.getState().start(tracks))}><span className="ico"><I.IDown size={15} /></span>Скачать{tracks.length > 1 ? ` (${tracks.length})` : ''}</button>
       {one && <button onClick={() => run(() => { useUi.getState().setSearchWhere('sc'); useUi.getState().submit(`${one.artist.split(/,|&| feat/i)[0].trim()} ${one.title.replace(/\(.*?\)|\[.*?\]/g, '').trim()} remix`) })}><span className="ico"><I.ISearch size={15} /></span>Найти ремиксы на SoundCloud</button>}

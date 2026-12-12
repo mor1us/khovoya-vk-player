@@ -171,17 +171,4 @@ body{background:radial-gradient(1200px 800px at 50% 50%,#04180f,#010805)}
   <div class="list" id="list"></div>
 </section>
 </div></div>
-<script>
-function fit(){const s=Math.min(innerWidth/1400,innerHeight/860);const f=document.getElementById('fit');f.style.transform=`scale(${s})`;f.style.left=(innerWidth-1400*s)/2+'px';f.style.top=(innerHeight-860*s)/2+'px'}
-addEventListener('resize',fit);fit();
-let sd=11;const r=()=>(sd=(sd*9301+49297)%233280)/233280;
-const wf=document.getElementById('wf');for(let i=0;i<70;i++){const e=document.createElement('i');e.style.height=(8+Math.round((Math.sin(i/5)*.3+.5+r()*.45)*34))+'px';if(i<26)e.className='p';wf.appendChild(e)}
-const cr=[["c1c5c1","Для качалки","84 · 4 Ч"],["c4c2c4","Фонк","212 · 10 Ч"],["c2c7c2","Ночь","47 · 2 Ч"],["c3c8c3","В дорогу","63 · 3 Ч"],["c6c1c6","Катки с пацанами","120 · 6 Ч"],["c8c3c8","Новое за неделю","31 · ВК"]];
-document.getElementById('crates').innerHTML=cr.map(([c,t,s])=>`<div class="crate"><div class="stack"><b class="${c.slice(0,2)}"></b><b class="${c.slice(2,4)}"></b><b class="${c.slice(4,6)}"></b></div><div class="t">${t}</div><div class="s">${s}</div></div>`).join('');
-const tr=[["c5","Неон над городом","Ночной трамвай","Из Волны","3:12"],["c3","Тихий шум","Лес и бетон","Похоже на «Холодный свет»","2:58"],["c2","Космос в окне","Мира Лин","Новое","3:47"],["c8","Кислота","Дворы","Из «Для качалки»","2:21"]];
-document.getElementById('list').innerHTML=tr.map((x,i)=>`<div class="row"><span class="n">0${i+1}</span><b class="${x[0]}"></b><div><div class="tt">${x[1]}</div><div class="ar">${x[2]}</div></div><span class="al">${x[3]}</span><span class="d">${x[4]}</span><span class="ic">↓</span></div>`).join('');
-const c=document.getElementById('wv'),x=c.getContext('2d');
-(function d(t){const w=c.width=c.clientWidth*2,h=c.height=c.clientHeight*2;x.clearRect(0,0,w,h);
-for(let k=0;k<6;k++){x.beginPath();for(let i=0;i<=w;i+=8){const y=h*.5+Math.sin(i/(170+k*30)+t/1500+k)*(26+k*8)+Math.sin(i/60+t/800)*5;i?x.lineTo(i,y):x.moveTo(i,y)}
-x.strokeStyle=`rgba(134,232,176,${.08+k*.03})`;x.lineWidth=2+k*.5;x.stroke()}requestAnimationFrame(d)})(0);
-</script></body></html>
+<script type="module" src="./concept-a-stage.ts"></script></body></html>

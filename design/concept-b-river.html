@@ -139,22 +139,4 @@ body{background:radial-gradient(1200px 800px at 50% 50%,#04180f,#010805)}
  <div class="sep"></div><div class="dk">🔊</div>
 </div>
 </div></div>
-<script>
-function fit(){const s=Math.min(innerWidth/1400,innerHeight/860);const f=document.getElementById('fit');f.style.transform=`scale(${s})`;f.style.left=(innerWidth-1400*s)/2+'px';f.style.top=(innerHeight-860*s)/2+'px'}
-addEventListener('resize',fit);fit();
-const W=1400,yAt=x=>170+Math.sin(x/230)*34;
-const q=[["c4","Фонк-ночь","Дворы",-3],["c1","Пламя","Северный ветер",-2],["c6","Розовый дым","Мира Лин",-1],["c3","",""+"",0],["c5","Неон над городом","Ночной трамвай",1],["c2","Космос в окне","Мира Лин",2],["c8","Кислота","Дворы",3]];
-const rv=document.getElementById('river');
-q.forEach(([c,t,a,k])=>{const x=W/2+k*190+(k? Math.sign(k)*40:0);const s=k?Math.max(70,130-Math.abs(k)*22):220;const y=yAt(x)-(k?0:20);
-const n=document.createElement('div');n.className='node '+c+(k?'':' cur');Object.assign(n.style,{left:x+'px',top:y+'px',width:s+'px',height:s+'px',opacity:k?1-Math.abs(k)*.2:1});if(k<0)n.style.filter='saturate(.5) brightness(.7)';rv.appendChild(n);
-if(k){const l=document.createElement('div');l.className='lbl';l.style.left=x+'px';l.style.top=(y+s/2+10)+'px';l.style.opacity=1-Math.abs(k)*.22;l.innerHTML=`<div class="t">${t}</div><div class="a">${a}</div>`;rv.appendChild(l)}});
-const pl=[["c1","Для качалки","84"],["c4","Фонк","212"],["c2","Ночь","47"],["c3","В дорогу","63"],["c6","Катки","120"]];
-document.getElementById('pls').innerHTML=pl.map(p=>`<div class="pl"><b class="${p[0]}"></b><div class="t">${p[1]}</div><div class="s">${p[2]} треков</div></div>`).join('');
-const mi=[["c5","Неон над городом","Ночной трамвай","3:12"],["c3","Тихий шум","Лес и бетон","2:58"],["c2","Космос в окне","Мира Лин","3:47"],["c8","Кислота","Дворы","2:21"]];
-document.getElementById('mini').innerHTML=mi.map(m=>`<div class="mi"><b class="${m[0]}"></b><div><div class="t">${m[1]}</div><div class="a">${m[2]}</div></div><span class="d">${m[3]}</span></div>`).join('');
-const c=document.getElementById('cv'),x=c.getContext('2d');
-(function d(t){const w=c.width=W*2,h=c.height=860;x.clearRect(0,0,w,h);
-for(let k=0;k<5;k++){x.beginPath();for(let i=0;i<=W;i+=6){const y=yAt(i)+Math.sin(i/90+t/700+k)*(4+k*3)+(k-2)*7;i?x.lineTo(i*2,y*2):x.moveTo(0,y*2)}
-const g=x.createLinearGradient(0,0,w,0);g.addColorStop(0,'rgba(134,232,176,0)');g.addColorStop(.5,`rgba(134,232,176,${.25-k*.03})`);g.addColorStop(1,'rgba(134,232,176,.03)');
-x.strokeStyle=g;x.lineWidth=3;x.stroke()}requestAnimationFrame(d)})(0);
-</script></body></html>
+<script type="module" src="./concept-b-river.ts"></script></body></html>

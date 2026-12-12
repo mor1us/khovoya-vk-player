@@ -1,12 +1,13 @@
 import { useStore } from 'zustand'
 import type { Track } from '../../shared/types'
 import { PlayerEngine, StreamLoadError } from '../player/engine'
-import { createPlayer, type PlayerState } from './player'
+import { createPlayer, type PlayerDeps, type PlayerState } from './player'
 import { bestMatch } from '../../shared/match'
 
 /** Подписчики на события плеера (Волна, Discord, уведомления) подключаются позже — без циклических импортов. */
 export const playerHooks = {
-  trackChange: [] as ((prev: Track | null, next: Track | null, info: { listened: number; manual: boolean; broken?: boolean; sought?: boolean; completed?: boolean }) => void)[],
+  trackChange: [] as NonNullable<PlayerDeps['onTrackChange']>[],
+  trackStart: [] as NonNullable<PlayerDeps['onTrackStart']>[],
   queueLow: [] as ((remaining: number) => void)[],
   notice: [] as ((msg: string) => void)[],
   crossfadeSec: 3
@@ -54,6 +55,7 @@ export const player = createPlayer({
   },
   onNotice: (m) => playerHooks.notice.forEach((f) => f(m)),
   onTrackChange: (p, n, i) => playerHooks.trackChange.forEach((f) => f(p, n, i)),
+  onTrackStart: (track) => playerHooks.trackStart.forEach((f) => f(track)),
   onQueueLow: (r) => playerHooks.queueLow.forEach((f) => f(r))
 })
 

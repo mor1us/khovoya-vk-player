@@ -43,8 +43,7 @@ export function Tooltips() {
 
     let timer = 0
     const hide = () => { window.clearTimeout(timer); host = null; setTip(null) }
-    const over = (e: MouseEvent) => {
-      const el = (e.target as HTMLElement | null)?.closest?.('[data-tip]') as HTMLElement | null
+    const show = (el: HTMLElement | null, delay: number) => {
       if (el === host) return
       hide()
       if (!el?.dataset.tip) return
@@ -55,15 +54,34 @@ export function Tooltips() {
         if (!text || (!r.width && !r.height)) return
         const below = r.top < 96 // у верхнего края окна подсказка уходит вниз, иначе обрежется
         setTip({ text, x: Math.round(r.left + r.width / 2), y: Math.round(below ? r.bottom + 8 : r.top - 8), below })
-      }, 350)
+      }, delay)
     }
+    const target = (event: Event) => (event.target as HTMLElement | null)?.closest?.<HTMLElement>('[data-tip]') ?? null
+    const over = (event: MouseEvent) => show(target(event), 350)
+    const focus = (event: FocusEvent) => {
+      const el = target(event)
+      if (el?.matches(':focus-visible')) show(el, 0)
+    }
+    const click = (event: MouseEvent) => {
+      const el = target(event)
+      if (el?.classList.contains('track-details')) show(el, 0)
+    }
+    const keydown = (event: KeyboardEvent) => { if (event.key === 'Escape') hide() }
     window.addEventListener('mouseover', over, true)
+    window.addEventListener('focusin', focus, true)
+    window.addEventListener('focusout', hide, true)
+    window.addEventListener('click', click, true)
+    window.addEventListener('keydown', keydown, true)
     window.addEventListener('mousedown', hide, true)
     window.addEventListener('wheel', hide, true)
     window.addEventListener('blur', hide)
     return () => {
       mo.disconnect(); hide()
       window.removeEventListener('mouseover', over, true)
+      window.removeEventListener('focusin', focus, true)
+      window.removeEventListener('focusout', hide, true)
+      window.removeEventListener('click', click, true)
+      window.removeEventListener('keydown', keydown, true)
       window.removeEventListener('mousedown', hide, true)
       window.removeEventListener('wheel', hide, true)
       window.removeEventListener('blur', hide)

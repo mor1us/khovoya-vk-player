@@ -12,6 +12,8 @@ import { useWave } from '../store/wave'
 import { useUi } from '../store/ui'
 import { Artists } from './Artists'
 import { isPhone } from './layout'
+import { SrcBadge } from './SrcBadge'
+export { SrcBadge } from './SrcBadge'
 
 export type RowProps = {
   track: Track
@@ -30,13 +32,6 @@ export type RowProps = {
   onDragStart?: (e: React.DragEvent) => void
   onDragOver?: (e: React.DragEvent) => void
   onDrop?: (e: React.DragEvent) => void
-}
-
-/** Значок источника: свой рисунок, не логотипы сервисов. */
-export function SrcBadge({ src }: { src: 'vk' | 'sc' }) {
-  return src === 'sc'
-    ? <span className="srcb sc" title="SoundCloud">SC</span>
-    : <span className="srcb vk" title="ВКонтакте">ВК</span>
 }
 
 export function TrackRow(p: RowProps) {
@@ -93,7 +88,10 @@ export function TrackRow(p: RowProps) {
       {!p.compact && <div className={'acts' + (done || isLiked ? ' keep' : '')}>
         <button key={pop} className={'ic heart' + (isLiked ? ' on' : ' hov') + (pop ? ' pop' : '')} title={isLiked ? (t.src === 'sc' ? 'Убрать из лайков SoundCloud' : 'Убрать из «Моё»') : (t.src === 'sc' ? 'Нравится — в лайки SoundCloud' : 'Нравится — в «Моё»')} onClick={like}><I.IHeart size={15} on={isLiked} /></button>
         <button className="ic" title="Играть" disabled={!t.available} onClick={(e) => { e.stopPropagation(); if (e.detail <= 1) p.onPlay() }}><I.IPlay size={14} /></button>
-        <button className={'ic' + (done ? ' dl' : '')} title={done ? 'Скачан' : 'Скачать'} onClick={(e) => { e.stopPropagation(); if (!done) void useDownloads.getState().start([t]) }}>{done ? <I.ICheck size={16} /> : <I.IDown size={16} />}</button>
+        <button className={'ic' + (done ? ' dl' : '')} title={done ? 'Показать скачанный трек в папке' : 'Скачать'} disabled={!done && !t.available}
+          onClick={(e) => { e.stopPropagation(); if (done) void window.api.invoke('dl:openFolder', t.id); else void useDownloads.getState().start([t]) }}>
+          {done ? <I.ICheck size={16} /> : <I.IDown size={16} />}
+        </button>
         {p.details && <button type="button" className="ic track-details" title={p.details} aria-label={p.details.replaceAll('\n', ', ')}
           onClick={(e) => e.stopPropagation()}><I.IHelp size={16} /></button>}
       </div>}

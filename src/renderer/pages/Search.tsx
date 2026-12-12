@@ -19,7 +19,7 @@ type Where = 'all' | 'vk' | 'sc'
 /** Ссылка SoundCloud — открываем её, иначе обычный поиск. */
 export function Search() {
   const q = useUi((s) => s.submitted)
-  return isScUrl(q) ? <ScLink url={q} /> : <SearchResults q={q} />
+  return isScUrl(q) ? <ScLink url={q} /> : <SearchResults key={q} q={q} />
 }
 
 function SearchResults({ q }: { q: string }) {
@@ -69,6 +69,8 @@ function SearchResults({ q }: { q: string }) {
   }, [q, showScPeople])
   const vkTracks = res?.tracks ?? []
   const scTracks = sc ?? []
+  const pending = (where !== 'sc' && !res && !err) || (where !== 'vk' && sc === null)
+  const hasTrackResponse = (where !== 'sc' && !!res) || (where !== 'vk' && sc !== null && !scErr)
   const merged = where === 'vk' ? vkTracks : where === 'sc' ? scTracks : mergeSources(vkTracks, scTracks)
   const tracks = noMixes ? merged.filter((t) => !t.duration || t.duration <= 15 * 60) : merged // без часовых диджей-сетов
   // артисты из выдачи: у каждого значок, откуда он — ВК или SoundCloud
@@ -84,10 +86,10 @@ function SearchResults({ q }: { q: string }) {
   const artists = uniqueBy([...foundPeople, ...trackProfiles], (a) => a.key).slice(0, 10)
   return (
     <div className="page fill">
-      <div className="ph"><h1>«{q}»</h1>{res && <span className="cnt">{tracks.length} треков</span>}<span className="sp" />
+      <div className="ph"><h1>«{q}»</h1>{hasTrackResponse && <span className="cnt">{tracks.length} треков</span>}<span className="sp" />
         <div className="seg src">
           <button className={where === 'all' ? 'on' : ''} onClick={() => pickWhere('all')}>Везде</button>
-          <button className={where === 'vk' ? 'on' : ''} onClick={() => pickWhere('vk')}><SrcBadge src="vk" />{res ? vkTracks.length : '…'}</button>
+          <button className={where === 'vk' ? 'on' : ''} onClick={() => pickWhere('vk')}><SrcBadge src="vk" />{err ? '—' : res ? vkTracks.length : '…'}</button>
           <button className={where === 'sc' ? 'on' : ''} onClick={() => pickWhere('sc')}><SrcBadge src="sc" />{scErr ? '—' : sc ? scTracks.length : '…'}</button>
         </div>
       </div>
@@ -99,21 +101,21 @@ function SearchResults({ q }: { q: string }) {
         <span className={'tag' + (noMixes ? ' on' : '')} title="Убрать треки длиннее 15 минут (диджей-сеты, миксы)" onClick={toggleNoMixes}>Без миксов</span>
       </div>
       <div className="pagescroll" ref={scroll}>
-      {err && <div className="empty-state">{err}</div>}
+      {err && where !== 'sc' && <div className="empty-state">{err}</div>}
       {scErr && where !== 'vk' && <div className="scdown"><SrcBadge src="sc" />{scErr}</div>}
-      {(res || foundPeople.length > 0) && artists.length > 0 && <div className="artists">{artists.map((a) => (
+      {artists.length > 0 && <div className="artists">{artists.map((a) => (
         <button key={a.key} className={a.src} title={a.src === 'sc' ? 'Профиль SoundCloud' : 'Артист ВКонтакте'}
           onClick={() => useUi.getState().openArtist(a)}>
           <Cover className="av" url={a.cover} seed={a.key} /><SrcBadge src={a.src} />{a.name}
         </button>))}</div>}
-      {!res && !err && [0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton" />)}
-      {res && <>
-        {where !== 'sc' && res.playlists.length > 0 && <><div className="h"><h3><SrcBadge src="vk" />Плейлисты ВК</h3><Arrows s={vkRow} /></div><Crates list={res.playlists} rowRef={vkRow.ref} /><div style={{ height: 16 }} /></>}
+        {where !== 'sc' && res && res.playlists.length > 0 && <><div className="h"><h3><SrcBadge src="vk" />Плейлисты ВК</h3><Arrows s={vkRow} /></div><Crates list={res.playlists} rowRef={vkRow.ref} /><div style={{ height: 16 }} /></>}
         {where !== 'vk' && scPl.length > 0 && <><div className="h"><h3><SrcBadge src="sc" />Плейлисты SoundCloud</h3><Arrows s={scRow} /></div><Crates list={scPl} rowRef={scRow.ref} /><div style={{ height: 16 }} /></>}
-        <div className="h"><h3>Треки</h3></div>
-        {!tracks.length && <div className="tags" style={{ marginBottom: 12 }}>{TAGS.slice(0, 8).map((t) => <span key={t} className="tag" onClick={() => useUi.getState().submit(t)}>#{t}</span>)}</div>}
-        {tracks.length ? <VirtualTrackList tracks={tracks} showSrc scroller={scroll} onPlay={(t) => void player.getState().playList(tracks, t.id, `search:${q}`)} /> : <div className="empty-state">{where === 'sc' && sc === null ? 'Ищу в SoundCloud…' : where === 'sc' && scErr ? 'В SoundCloud сейчас не поискать — нужен VPN' : artists.length ? 'Треки не найдены' : 'Ничего не нашлось'}</div>}
-      </>}
+        {tracks.length > 0 && <><div className="h"><h3>Треки</h3></div><VirtualTrackList tracks={tracks} showSrc scroller={scroll} onPlay={(t) => void player.getState().playList(tracks, t.id, `search:${q}`)} /></>}
+        {!tracks.length && pending && [0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton" />)}
+        {!tracks.length && !pending && hasTrackResponse && <>
+          <div className="tags" style={{ marginBottom: 12 }}>{TAGS.slice(0, 8).map((t) => <span key={t} className="tag" onClick={() => useUi.getState().submit(t)}>#{t}</span>)}</div>
+          <div className="empty-state">{artists.length ? 'Треки не найдены' : 'Ничего не нашлось'}</div>
+        </>}
       </div>
     </div>
   )

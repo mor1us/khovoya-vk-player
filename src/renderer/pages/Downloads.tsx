@@ -5,7 +5,7 @@ import { Cover } from '../ui/Cover'
 import { player } from '../store/playerInstance'
 import * as I from '../ui/icons'
 
-const asTrack = (j: DownloadJob): Track => ({ id: j.id, ownerId: Number(j.id.split('_')[0]) || 0, vkId: Number(j.id.split('_')[1]) || 0, title: j.title, artist: j.artist, duration: 0, url: '', available: true })
+const asTrack = (j: DownloadJob): Track => ({ id: j.id, ownerId: Number(j.id.split('_')[0]) || 0, vkId: Number(j.id.split('_')[1]) || 0, title: j.title, artist: j.artist, duration: 0, url: '', available: true, src: j.id.startsWith('sc_') ? 'sc' : undefined })
 const ST: Record<DownloadJob['status'], string> = { queued: 'в очереди', active: '', done: 'скачан', error: 'ошибка', canceled: 'отменён' }
 
 export function Downloads() {
@@ -31,7 +31,7 @@ export function Downloads() {
             <div className={'st' + (j.status === 'error' ? ' bad' : '')}>
               {j.status === 'active' ? `${Math.round(j.progress * 100)}%` : ST[j.status]}
               {(j.status === 'active' || j.status === 'queued') && <button className="ic" title="Отменить" onClick={() => void useDownloads.getState().cancel(j.id)}><I.IX size={14} /></button>}
-              {(j.status === 'error' || j.status === 'canceled') && <button className="ic" title="Повторить" onClick={() => void window.api.invoke('vk:byId', [j.id]).then((t) => useDownloads.getState().start(t))}><I.IDown size={14} /></button>}
+              {(j.status === 'error' || j.status === 'canceled') && <button className="ic" title="Повторить" onClick={() => void useDownloads.getState().retry(j.id)}><I.IDown size={14} /></button>}
             </div>
           </div>))}</>}
       {done.length > 0 && <><div className="h" style={{ marginTop: 18 }}><h3>Скачано</h3></div>

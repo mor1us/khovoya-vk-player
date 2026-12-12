@@ -9,11 +9,11 @@ import globals from 'globals'
  * `npm run lint` должен проходить без ошибок; предупреждения — к сведению, не к немедленной правке.
  */
 export default ts.config(
-  { ignores: ['out/**', 'dist/**', 'node_modules/**', 'Build/**', 'dev/fixtures/**', 'android/**', 'dev/probe/**'] },
+  { ignores: ['out/**', 'dist/**', 'node_modules/**', 'Build/**', 'dev/fixtures/**', 'android/**', 'dev/probe/**', 'electron.vite.config.*.mjs'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   {
-    files: ['**/*.{ts,tsx,mjs}'],
+    files: ['**/*.{ts,tsx,mts}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: {
       // ВК и SoundCloud отдают произвольный JSON — any на границе допустим

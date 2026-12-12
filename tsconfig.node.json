@@ -4,5 +4,5 @@
     "esModuleInterop": true, "skipLibCheck": true, "types": ["node"], "noEmit": true,
     "baseUrl": ".", "paths": { "@shared/*": ["src/shared/*"] }
   },
-  "include": ["src/main/**/*", "src/preload/**/*", "src/shared/**/*", "electron.vite.config.ts", "tests/**/*"]
+  "include": ["src/main/**/*", "src/preload/**/*", "src/shared/**/*", "electron.vite.config.ts", "eslint.config.mts", "dev/*.mts", "tests/**/*"]
 }

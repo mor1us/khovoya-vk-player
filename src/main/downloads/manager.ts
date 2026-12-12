@@ -74,6 +74,11 @@ export class DownloadManager {
     this.d.onChange()
   }
 
+  retry(id: string) {
+    const job = this.jobs.find((j) => j.id === id)
+    if (job?.status === 'error' || job?.status === 'canceled') this.enqueue([job.track])
+  }
+
   clearFinished() { this.jobs = this.jobs.filter((j) => j.status === 'queued' || j.status === 'active'); this.d.onChange() }
 
   private pump() {
@@ -88,27 +93,32 @@ export class DownloadManager {
     this.active++
     j.status = 'active'
     j.abort = new AbortController()
-    const sep = this.d.sep ?? '/'
-    const dir = this.d.dir()
-    const name = uniqueName(safeFileName(j.artist, j.title), (n) => this.reserved.has(dir + sep + n) || this.d.exists(dir + sep + n))
-    const out = dir + sep + name
-    this.reserved.add(out)
-    this.d.onChange()
+    let out: string | undefined
     try {
+      await Promise.resolve()
+      j.abort.signal.throwIfAborted()
+      const sep = this.d.sep ?? '/'
+      const dir = this.d.dir()
+      const name = uniqueName(safeFileName(j.artist, j.title), (n) => this.reserved.has(dir + sep + n) || this.d.exists(dir + sep + n))
+      out = dir + sep + name
+      this.reserved.add(out)
+      this.d.onChange()
       const cover = j.track.coverUrl && /^https:/.test(j.track.coverUrl) ? await this.d.fetchCover(j.track.coverUrl).catch(() => undefined) : undefined
       const url = this.d.resolveUrl ? await this.d.resolveUrl(j.track) : j.track.url
+      j.abort.signal.throwIfAborted()
       await this.d.runFfmpeg(ffmpegArgs({ url, cover, artist: j.artist, title: j.title, out }), (sec) => {
         j.progress = j.track.duration > 0 ? Math.max(0, Math.min(0.99, sec / j.track.duration)) : 0
         this.d.onChange()
       }, j.abort.signal)
       if ((j.status as DownloadJob['status']) === 'canceled') return
+      const index = { ...this.index, [j.id]: out }
+      this.d.saveIndex(index)
+      this.index = index
       j.status = 'done'; j.progress = 1; j.path = out
-      this.index = { ...this.index, [j.id]: out }
-      this.d.saveIndex(this.index)
     } catch (e) {
       if ((j.status as DownloadJob['status']) !== 'canceled') { j.status = 'error'; j.error = (e as Error).message || 'Не удалось скачать' }
     } finally {
-      this.reserved.delete(out)
+      if (out) this.reserved.delete(out)
       this.active--
       this.d.onChange()
       this.pump()

@@ -82,6 +82,7 @@ function ArtistProfile({ a, refresh }: { a: NonNullable<ReturnType<typeof useUi.
   const load = useCallback(() => {
     let alive = true
     const artist = { id: a.id, name: a.name }
+    const about = sc ? window.api.invoke('scacc:artistInfo', a.name, a.id) : window.api.invoke('vk:artistInfo', artist)
     if (phone) {
       const tracks = sc ? window.api.invoke('sc:artistTracks', a.name, a.id) : window.api.invoke('vk:artistTracks', artist)
       tracks.then((r) => {
@@ -98,9 +99,14 @@ function ArtistProfile({ a, refresh }: { a: NonNullable<ReturnType<typeof useUi.
         setMoreBusy(hasNext)
         loadMetadata(added)
       }
+      // Карточки сервиса могут приходить без ID. Для каталога сначала используем найденный ID.
+      const catalogArtist = !sc && !artist.id
+        ? about.then((info) => ({ ...artist, id: info.id })).catch(() => artist)
+        : Promise.resolve(artist)
       const collect = sc
         ? collectArtistTracks<string>((cursor) => window.api.invoke('sc:artistTracksPage', a.name, a.id, cursor), () => alive, onPage)
-        : collectArtistTracks<VkArtistTracksCursor>((cursor) => window.api.invoke('vk:artistTracksPage', artist, cursor), () => alive, onPage)
+        : catalogArtist.then((resolved) => collectArtistTracks<VkArtistTracksCursor>(
+          (cursor) => window.api.invoke('vk:artistTracksPage', resolved, cursor), () => alive, onPage))
       void collect.catch(() => {
         if (!alive) return
         setMoreBusy(false)
@@ -108,7 +114,6 @@ function ArtistProfile({ a, refresh }: { a: NonNullable<ReturnType<typeof useUi.
         else { setList([]); setFailed(true) }
       })
     }
-    const about = sc ? window.api.invoke('scacc:artistInfo', a.name, a.id) : window.api.invoke('vk:artistInfo', { id: a.id, name: a.name })
     about.then((r) => {
       if (!alive) return
       setInfo(r)

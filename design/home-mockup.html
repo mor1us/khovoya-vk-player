@@ -223,20 +223,6 @@ body{background:#050a07;font-family:Inter,"Segoe UI",system-ui,sans-serif;color:
   </footer>
 </div>
 
-<script>
-// progress as SoundCloud-style mini waveform
-const wf=document.getElementById('wf');let seed=7;
-const r=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
-for(let i=0;i<90;i++){const e=document.createElement('i');const h=4+Math.round((Math.sin(i/6)*.35+.55+r()*.4)*16);e.style.height=Math.min(22,h)+'px';if(i<34)e.className='p';wf.appendChild(e)}
-// wave card: flowing lines
-const c=document.getElementById('wv'),x=c.getContext('2d');
-function draw(t){const w=c.width=c.clientWidth*2,h=c.height=c.clientHeight*2;
- const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#0c2a1d');g.addColorStop(1,'#123d2a');x.fillStyle=g;x.fillRect(0,0,w,h);
- for(let k=0;k<7;k++){x.beginPath();const a=0.10+k*0.035;
-  for(let i=0;i<=w;i+=8){const y=h*0.62+Math.sin(i/(150+k*30)+t/1400+k)*(28+k*9)+Math.sin(i/70+t/900)*6-k*14;i?x.lineTo(i,y):x.moveTo(i,y)}
-  x.strokeStyle=`rgba(126,224,168,${a})`;x.lineWidth=2+k*.6;x.stroke()}
- requestAnimationFrame(draw)}
-requestAnimationFrame(draw);
-</script>
+<script type="module" src="./home-mockup.ts"></script>
 </body>
 </html>

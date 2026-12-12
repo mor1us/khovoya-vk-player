@@ -16,13 +16,19 @@
 - Очередь «Сейчас играет из …», история, «Похожее», список «Не нравится» с возвратом, громкость колёсиком
 
 ## Разработка
+
+Для инструментов разработки нужен Node.js 22.13+.
+
 ```
 npm install
-node dev/make-fixtures.mjs   # тестовые треки для режима без ВК
+npm run fixtures              # тестовые треки для режима без ВК
 npm run dev:mock              # запуск с поддельным ВК
 npm test                      # тесты
 npm run dist                  # установщик локально (на Linux нужен wine и ffmpeg.exe в node_modules/ffmpeg-static/)
 ```
+
+Для просмотра макетов запусти `npm run dev:design` и открой
+`http://127.0.0.1:5173/design/concept-e-flat.html` или другой файл из папки `design`.
 
 ## Скачать
 
