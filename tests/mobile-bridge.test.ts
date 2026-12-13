@@ -42,12 +42,18 @@ beforeEach(() => {
 describe('мобильный мост', () => {
   it('отвечает на каждый канал из белого списка', async () => {
     installBridge(deps())
-    const skip = new Set<Channel>(['auth:browser', 'screamer:play']) // отдельные проверки входа и отказа на телефоне
+    const skip = new Set<Channel>(['auth:browser', 'screamer:play', 'sc:connection', 'sc:checkConnection'])
     for (const ch of Object.keys(IPC) as Channel[]) {
       if (skip.has(ch)) continue
       const invoke = window.api.invoke as (c: string, ...a: unknown[]) => Promise<unknown>
       await expect(invoke(ch), `канал ${ch}`).resolves.not.toThrow()
     }
+  })
+
+  it('подключение SoundCloud остаётся возможностью Windows', async () => {
+    installBridge(deps())
+    await expect(window.api.invoke('sc:connection')).rejects.toThrow('Недоступно')
+    await expect(window.api.invoke('sc:checkConnection')).rejects.toThrow('Недоступно')
   })
 
   it('каналы, которых на телефоне нет, отвечают, а не падают', async () => {

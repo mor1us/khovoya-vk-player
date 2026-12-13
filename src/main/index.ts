@@ -24,7 +24,8 @@ import { registerArtistSubscriptions } from './ipc/artistSubscriptions'
 import { bootSafely } from './system/boot'
 import { jsonFile } from './system/jsonFile'
 import { SoundCloud, SC_DOWN, SC_NEED_KEY, ScUnavailable, type Fetch } from './sc/soundcloud'
-import { scLoginWindow, scLogout, scProfileWindow, scToken, scWrite } from './sc/scAuth'
+import { scLoginWindow, scLogout, scProfileWindow, scSession, scToken, scWrite } from './sc/scAuth'
+import { registerScConnection } from './ipc/scConnection'
 import type { ArtistRef, ArtistTrackLookup, Session } from '../shared/types'
 import { ArtistTrackCatalog } from './metadata/artistTracks'
 
@@ -110,25 +111,26 @@ async function setup() {
     }
   })
   // SoundCloud: поиск и прослушивание без входа. В тестовом режиме — подделка поверх тестовых треков.
-  // Ключ SoundCloud хранится на компе: получив его один раз (с VPN), дальше можно без VPN
   const scKey = jsonFile<{ clientId?: string; at?: number }>('soundcloud.json', () => ({}))
-  const sc = new SoundCloud(net.fetch as unknown as Fetch, { get: () => scKey.read().clientId ?? null, set: (v) => scKey.write({ clientId: v, at: Date.now() }), at: () => scKey.read().at ?? 0 }, log)
-  if (!MOCK) { // пока сайт открывается (например, включён VPN) — тихо держим ключ свежим
+  const scFetch: Fetch = (url, init) => scSession().fetch(url, { ...init, credentials: 'omit' })
+  const sc = new SoundCloud(scFetch, { get: () => scKey.read().clientId ?? null, set: (v) => scKey.write({ clientId: v, at: Date.now() }), at: () => scKey.read().at ?? 0 }, log)
+  const scConnection = await registerScConnection(sc, MOCK, MOCK && process.env.SC_DOWN === '1', log)
+  if (!MOCK) {
     setTimeout(() => void sc.refreshKey(), 20_000)
     setInterval(() => void sc.refreshKey(), 6 * 3600_000)
   }
-  const SC_DOWN_TEST = MOCK && process.env.SC_DOWN === '1' // тестовый режим «SoundCloud заблокирован»
+  const scDownTest = () => MOCK && !scConnection.mockConnected()
   let mockScUser = false
   const mockMe = (): ScMe | null => (mockScUser ? { id: 1, name: 'mor1us' } : null)
   const MOCK_SC_PLAYLISTS: ScPlaylistRef[] = [{ id: 1, title: 'Ночные поездки', count: 6, mine: true }, { id: 2, title: 'Phonk Drive', count: 8, mine: false }]
   const MOCK_SC_COMMENTS: ScComment[] = [{ at: 3, text: 'вот тут дроп 🔥', user: 'neon_fan' }, { at: 9, text: 'лучший момент', user: 'kid' }, { at: 20, text: 'на репите', user: 'synth' }]
   const scSearch = async (q: string): Promise<Track[]> => {
-    if (SC_DOWN_TEST) throw new Error(SC_DOWN)
+    if (scDownTest()) throw new Error(SC_DOWN)
     if (!MOCK) return sc.search(q)
     const r = await api.search(q)
     return r.tracks.slice(0, 8).map((t) => ({ ...t, title: t.title + ' (SC edit)', id: 'sc_' + t.vkId, ownerId: 0, src: 'sc' as const, scStream: t.url, url: '' }))
   }
-  const scStream = (t: Track) => (MOCK ? Promise.resolve(t.scStream ?? '') : sc.streamUrl(t))
+  const scStream = async (t: Track) => MOCK ? t.scStream ?? '' : scConnection.mediaUrl(await sc.streamUrl(t))
   /** Ошибку SoundCloud — в журнал, кроме «недоступен» (она уже записана один раз в минуту). */
   const scLog = (what: string) => (e: unknown) => { if (!(e instanceof ScUnavailable)) log(`soundcloud: ${what} — ${(e as Error)?.message ?? e}`); throw e }
   handle('sc:search', (q: string) => scSearch(q).catch(scLog('поиск')))
@@ -146,19 +148,19 @@ async function setup() {
     return { kind: 'playlist' as const, title: 'Тестовый плейлист SoundCloud', author: 'mock', tracks }
   })
   handle('sc:suggest', async (q: string) => {
-    if (SC_DOWN_TEST) return []
+    if (scDownTest()) return []
     if (!MOCK) return sc.suggest(q).catch(() => [])
     const r = await api.search(q)
     return [...new Set(r.tracks.flatMap((t) => [t.artist.toLowerCase(), `${t.artist} ${t.title}`.toLowerCase()]))].slice(0, 6)
   })
   handle('sc:users', async (q: string, limit = 4, withTracks = false) => {
-    if (SC_DOWN_TEST) throw new ScUnavailable()
+    if (scDownTest()) throw new ScUnavailable()
     if (!MOCK) return sc.users(q, Number.isInteger(limit) ? Math.max(1, Math.min(limit, 20)) : 4, withTracks === true).catch(scLog('поиск исполнителей'))
     const r = await scSearch(q)
     return [...new Set(r.map((t) => t.artist))].slice(0, 2).map((name) => ({ name: name + ' (SC)', followers: 1200 }))
   })
   handle('sc:searchPlaylists', async (q: string) => {
-    if (SC_DOWN_TEST) return []
+    if (scDownTest()) return []
     if (MOCK) return [{ id: 11, title: `${q} — подборка SC`, count: 8, mine: false, author: 'synthboy' }, { id: 12, title: `Best of ${q}`, count: 5, mine: false, author: 'nightdj' }]
     return sc.searchPlaylists(q).catch(scLog('плейлисты'))
   })
@@ -167,12 +169,12 @@ async function setup() {
     return sc.comments(t).catch(() => [])
   })
   handle('sc:status', () => {
-    if (SC_DOWN_TEST) return { ok: false, message: SC_DOWN, hasKey: false }
+    if (scDownTest()) return { ok: false, message: SC_DOWN, hasKey: false }
     if (MOCK) return { ok: true, hasKey: true }
     return sc.status()
   })
   handle('sc:prepare', () => {
-    if (SC_DOWN_TEST) return { ok: false, message: SC_NEED_KEY, hasKey: false }
+    if (scDownTest()) return { ok: false, message: SC_NEED_KEY, hasKey: false }
     if (MOCK) return { ok: true, hasKey: true }
     return sc.prepare()
   })

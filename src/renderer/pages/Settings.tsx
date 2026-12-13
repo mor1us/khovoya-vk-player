@@ -6,6 +6,7 @@ import { useUi } from '../store/ui'
 import { useUpdates } from '../store/updates'
 import { updateText } from '../../shared/updates'
 import { displayShortcut, joinShortcut, shortcutKey, shortcutModifiers } from '../../shared/shortcuts'
+import { ScConnectionSettings } from '../ui/ScConnection'
 
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return <button className={'tg' + (on ? ' on' : '')} role="switch" aria-label={label} aria-checked={on} onClick={() => onChange(!on)} />
@@ -95,10 +96,14 @@ function AboutRow() {
 
 export function Settings({ onLogout }: { onLogout: () => void }) {
   const [s, setS] = useState<S | null>(null)
-  const [section, setSection] = useState<'general' | 'keys'>('general')
+  const [section, setSection] = useState<'general' | 'keys' | 'sc'>(() => useUi.getState().soundCloudSettings ? 'sc' : 'general')
+  const scRequested = useUi((x) => x.soundCloudSettings)
   const [failures, setFailures] = useState<string[]>([])
   const phone = isPhone()
   useEffect(() => { window.api.invoke('settings:get').then(setS).catch(() => {}) }, [])
+  useEffect(() => {
+    if (scRequested) { setSection('sc'); useUi.setState({ soundCloudSettings: false }) }
+  }, [scRequested])
   useEffect(() => {
     if (phone || section !== 'keys' || !s) return
     let active = true
@@ -117,8 +122,10 @@ export function Settings({ onLogout }: { onLogout: () => void }) {
       <div className="seg settings-tabs">
         <button className={section === 'general' ? 'on' : ''} onClick={() => setSection('general')}>Общие</button>
         <button className={section === 'keys' ? 'on' : ''} onClick={() => setSection('keys')}>Клавиши</button>
+        {!phone && <button className={section === 'sc' ? 'on' : ''} onClick={() => setSection('sc')}>SoundCloud</button>}
       </div>
       <div className="set">
+        {section === 'sc' && !phone && <ScConnectionSettings />}
         {section === 'general' && <>
         <div className="item"><div className="l"><b>Кроссфейд</b><span>Длительность автоматического плавного перехода. 0 — выключен.</span></div>
           <div className="range"><input type="range" aria-label="Длительность кроссфейда" min={0} max={12} step={1} value={s.crossfadeSec} onChange={(e) => void save({ crossfadeSec: +e.target.value })} /><b>{s.crossfadeSec} с</b></div></div>

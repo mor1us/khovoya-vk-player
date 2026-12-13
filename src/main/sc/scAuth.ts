@@ -45,11 +45,11 @@ export async function scLoginWindow(parent: BrowserWindow | null, log: (m: strin
     w.webContents.on('did-fail-load', (_e, code, desc, url) => {
       if (code === -3) return // переход отменён — это нормально
       log(`soundcloud: окно входа не загрузилось (${code} ${desc}) ${url.split('?')[0]}`)
-      if (/soundcloud\.com\/?(signin)?$/.test(url.split('?')[0])) finish({ error: 'Сайт SoundCloud не открылся. В России для входа нужен VPN — включи его и попробуй снова' })
+      if (/soundcloud\.com\/?(signin)?$/.test(url.split('?')[0])) finish({ error: 'Сайт SoundCloud не открылся. Проверь подключение в настройках Хвои' })
     })
     w.on('closed', () => { clearInterval(timer); if (!done) { done = true; resolve({ error: 'Окно входа закрыто' }) } })
     log('soundcloud: открываю окно входа')
-    void w.loadURL('https://soundcloud.com/signin', { userAgent: UA })
+    void w.loadURL('https://soundcloud.com/signin', { userAgent: UA }).catch(() => finish({ error: 'Сайт SoundCloud не открылся. Проверь подключение в настройках Хвои' }))
   })
 }
 
@@ -75,7 +75,7 @@ export async function scProfileWindow(parent: BrowserWindow | null, rawUrl: stri
   catch {
     if (w.isDestroyed()) return
     w.destroy()
-    throw new Error('Сайт SoundCloud не открылся. Проверь VPN и попробуй снова')
+    throw new Error('Сайт SoundCloud не открылся. Проверь подключение в настройках Хвои')
   }
   await closed
 }

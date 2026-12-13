@@ -14,6 +14,8 @@ import { plural } from '../ui/format'
 import * as I from '../ui/icons'
 import { SrcBadge } from '../ui/TrackRow'
 import { useHScroll, Arrows } from '../ui/HScroll'
+import { ScConnectionButtons } from '../ui/ScConnection'
+import { useScConnection } from '../store/scConnection'
 
 type Part = 'likes' | 'playlists' | 'feed'
 type Status = ScStatus
@@ -46,6 +48,7 @@ export function SoundCloud() {
   const accPl = useSc((s) => s.accPlaylists)
   const feed = useSc((s) => s.feed)
   const accError = useSc((s) => s.accError)
+  const scRevision = useScConnection((s) => s.revision)
   const all = useLibrary((s) => s.playlists)
   const khPl = all.filter((p) => p.local)
   const [part, setPart] = useState<Part>('likes')
@@ -58,8 +61,8 @@ export function SoundCloud() {
   useEffect(() => {
     void useSc.getState().load()
     check() // берём/обновляем ключ, если сайт открывается, и проверяем связь
-  }, [])
-  useEffect(() => { if (part === 'feed' && me && feed === null) void useSc.getState().loadFeed() }, [part, me, feed])
+  }, [scRevision])
+  useEffect(() => { if (part === 'feed' && me && feed === null) void useSc.getState().loadFeed() }, [part, me, feed, scRevision])
   const likes = useSc.getState().allLikes()
   void local; void acc // подписка на изменения
   const list = q ? likes.filter((t) => `${t.artist} ${t.title}`.toLowerCase().includes(q.toLowerCase())) : likes
@@ -86,8 +89,9 @@ export function SoundCloud() {
         <Account />
       </div>
       <div className="pagescroll" ref={scroll}>
-      {down && <div className="scdown big"><SrcBadge src="sc" /><span><b>{down}</b><br />ВК, лайки SoundCloud и плейлисты Хвои работают и так. Треки SoundCloud, которые не грузятся, Хвоя попробует найти и сыграть из ВК.</span><button className="btn-s" onClick={check}>Проверить снова</button></div>}
-      {st?.ok && <div className="scok"><i />SoundCloud работает{st.hasKey ? ' · ключ сохранён на компе — можно без VPN, пока SoundCloud его не сменит' : ''}</div>}
+      {down && <div className="scdown sc-connection-banner"><SrcBadge src="sc" /><span>{down}</span><ScConnectionButtons /><button className="btn-s" onClick={check}>Проверить снова</button></div>}
+      {st?.ok && <div className="scok"><i />Каталог SoundCloud доступен</div>}
+      {!down && <ScConnectionButtons />}
       {!st && <div className="scok wait"><i />Проверяю связь с SoundCloud…</div>}
       {accError && me && <div className="scdown"><SrcBadge src="sc" />{accError}</div>}
       <div className="scwaves"><WaveCard only={['sc', 'both']} /></div>

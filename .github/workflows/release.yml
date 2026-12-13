@@ -31,5 +31,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          npm run prepare:byedpi
           npm run build
           npx electron-builder --win --x64 --publish always

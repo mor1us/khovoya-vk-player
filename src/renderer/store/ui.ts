@@ -18,6 +18,7 @@ type Ui = {
   query: string
   /** Где искать: везде, только ВК или только SoundCloud. */
   searchWhere: 'all' | 'vk' | 'sc'
+  soundCloudSettings?: boolean
   setSearchWhere(w: 'all' | 'vk' | 'sc'): void
   submitted: string
   background: boolean

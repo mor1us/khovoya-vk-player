@@ -3,6 +3,7 @@ import type {
   ScMe, ScPlaylistRef, ScResolved, ScStatus, Session, Settings, Track, WaveProfile, ArtistTracksPage, VkArtistTracksCursor
 } from './types'
 import type { UpdateState } from './updates'
+import type { ScConnectionCheck, ScConnectionConfig, ScConnectionState } from './scConnection'
 
 /**
  * Договор между окном и главным процессом: канал → какие аргументы принимает и что возвращает.
@@ -64,6 +65,8 @@ export type IpcMap = {
   'sc:searchPlaylists': (q: string) => ScPlaylistRef[]
   'sc:status': () => ScStatus
   'sc:prepare': () => ScStatus
+  'sc:connection': (config?: ScConnectionConfig) => ScConnectionState
+  'sc:checkConnection': () => ScConnectionCheck
   'sc:waveform': (t: Track, n?: number) => number[]
   'sc:comments': (t: Track) => ScComment[]
 
@@ -135,6 +138,7 @@ export const IPC = {
   'pl:create': true, 'pl:edit': true, 'pl:addTracks': true, 'pl:removeTracks': true, 'pl:delete': true, 'pl:reorder': true,
   'sc:search': true, 'sc:related': true, 'sc:artistTracks': true, 'scacc:artistInfo': true, 'scacc:artistFollow': true, 'sc:stream': true, 'sc:resolve': true, 'sc:suggest': true, 'sc:users': true, 'sc:searchPlaylists': true, 'sc:status': true, 'sc:prepare': true,
   'sc:waveform': true, 'sc:comments': true,
+  'sc:connection': true, 'sc:checkConnection': true,
   'scacc:me': true, 'scacc:login': true, 'scacc:logout': true, 'scacc:likes': true, 'scacc:playlists': true, 'scacc:playlistTracks': true, 'scacc:feed': true, 'scacc:like': true,
   'scl:get': true, 'scl:set': true, 'lpl:get': true, 'lpl:set': true,
   'wave:get': true, 'wave:set': true,

@@ -1,0 +1,117 @@
+import type { ProxyConfig, Session } from 'electron'
+import { defaultScConnection, normalizeScConnection, scDomains, scMediaSource, type ScConnectionConfig, type ScConnectionState } from '../../shared/scConnection'
+import { startLocalScProxy, type LocalScProxy } from './localProxy'
+import { startScMediaRelay } from './mediaRelay'
+
+/** Окна входа могут открывать Google/Apple. Их адреса остаются на обычном маршруте. */
+export function scProxyConfig(proxy: string): ProxyConfig {
+  const [scheme, host] = proxy.split('://')
+  const directive = (scheme === 'http' ? 'PROXY' : scheme.toUpperCase()) + ' ' + host
+  const domains = JSON.stringify(scDomains)
+  const script = `function FindProxyForURL(url, host) {
+    host = host.toLowerCase().replace(/\\.$/, '');
+    var domains = ${domains};
+    for (var i = 0; i < domains.length; i++) {
+      if (host === domains[i] || dnsDomainIs(host, '.' + domains[i])) return ${JSON.stringify(directive)};
+    }
+    return 'DIRECT';
+  }`
+  return { mode: 'pac_script', pacScript: 'data:application/x-ns-proxy-autoconfig;base64,' + Buffer.from(script).toString('base64') }
+}
+
+export class ScConnection {
+  private config: ScConnectionConfig = defaultScConnection
+  private local: LocalScProxy | null = null
+  private route: ProxyConfig = { mode: 'system' }
+  private relay: Awaited<ReturnType<typeof startScMediaRelay>> | null = null
+  private queue = Promise.resolve()
+  private lifecycle = new AbortController()
+  private error: string | undefined
+
+  constructor(
+    private session: Pick<Session, 'setProxy' | 'closeAllConnections' | 'resolveProxy'>,
+    private resources: string,
+    private persist: (config: ScConnectionConfig) => void,
+    private changed: () => void,
+    private log: (msg: string) => void,
+    private fetchMedia: (url: string, init?: RequestInit) => Promise<Response>
+  ) {}
+
+  state(): ScConnectionState {
+    return { ...this.config, mediaBase: this.config.mode !== 'system' && !this.error ? this.relay?.base : undefined, error: this.error }
+  }
+
+  async restore(saved: unknown) {
+    try { await this.set(saved, false) }
+    catch {
+      this.error = 'Не удалось восстановить подключение SoundCloud. Выбери способ заново.'
+      this.log('soundcloud: способ подключения не восстановлен')
+    }
+  }
+
+  set(raw: unknown, persist = true): Promise<ScConnectionState> {
+    const config = normalizeScConnection(raw)
+    const job = this.queue.then(() => this.apply(config, persist))
+    this.queue = job.then(() => {}, () => {})
+    return job
+  }
+
+  stop() {
+    this.lifecycle.abort()
+    this.relay?.close()
+  }
+
+  mediaUrl(raw: string) { return scMediaSource(raw, this.state().mediaBase) }
+
+  private async apply(config: ScConnectionConfig, persist: boolean) {
+    const signal = this.lifecycle.signal
+    signal.throwIfAborted()
+    if (this.config.mode === config.mode && this.config.proxy === config.proxy && !this.error) return this.state()
+    let child: LocalScProxy | null = null
+    let relay = this.relay
+    let route: ProxyConfig = { mode: 'system' }
+    try {
+      if (config.mode === 'local' || config.mode === 'alternate') child = await startLocalScProxy(this.resources, config.mode === 'alternate', signal)
+      const proxy = child?.url ?? (config.mode === 'proxy' ? config.proxy : '')
+      if (proxy) {
+        route = scProxyConfig(proxy)
+        relay ??= await startScMediaRelay(this.fetchMedia)
+      }
+      signal.throwIfAborted()
+      await this.session.setProxy(route)
+      if (proxy) {
+        const [catalog, audio] = await Promise.all([
+          this.session.resolveProxy('https://api-v2.soundcloud.com'),
+          this.session.resolveProxy('https://cf-media.sndcdn.com')
+        ])
+        if ([catalog, audio].some((value) => !value.includes(proxy.split('://')[1]))) throw new Error('Маршрут SoundCloud не применился')
+      }
+      await this.session.closeAllConnections()
+      signal.throwIfAborted()
+      if (persist) this.persist(config)
+    } catch (e) {
+      child?.child.kill()
+      if (relay !== this.relay) relay?.close()
+      await this.session.setProxy(this.route).catch(() => {})
+      this.log(`soundcloud: не удалось включить способ подключения (${config.mode})`)
+      const message = (e as Error).message
+      throw new Error(/^Встроенный обход|^Не удалось запустить встроенный обход/.test(message) ? message : 'Не удалось применить подключение SoundCloud. Попробуй другой способ.', { cause: e })
+    }
+    const old = this.local
+    this.local = child
+    this.relay = relay
+    this.route = route
+    this.config = config
+    this.error = undefined
+    old?.child.kill()
+    child?.child.once('exit', () => {
+      if (this.local === child && !signal.aborted) {
+        this.error = 'Встроенный обход остановился. Включи его заново или выбери другой способ.'
+        this.log('soundcloud: встроенный обход остановился')
+      }
+    })
+    this.changed()
+    this.log(`soundcloud: способ подключения изменён (${config.mode})`)
+    return this.state()
+  }
+}

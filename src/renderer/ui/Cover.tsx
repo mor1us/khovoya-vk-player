@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { hashStr } from './format'
+import { useScConnection } from '../store/scConnection'
+import { scMediaSource } from '../../shared/scConnection'
 
 const G = 'var(--g)', K = 'var(--k)'
 /** Плоская заглушка, если у трека нет обложки: фигуры в двух цветах палитры. */
@@ -17,11 +19,13 @@ function placeholder(seed: string): React.CSSProperties {
 
 export function Cover({ url, seed, className, style, onClick }: { url?: string; seed: string; className?: string; style?: React.CSSProperties; onClick?: () => void }) {
   const [failedUrl, setFailedUrl] = useState<string>()
+  const baseUrl = useScConnection((s) => s.state?.mediaBase)
+  const src = url && scMediaSource(url, baseUrl)
   const base: React.CSSProperties = { overflow: 'hidden', flex: 'none', ...style }
-  if (!url || url === failedUrl) return <div className={className} style={{ ...base, ...placeholder(seed) }} onClick={onClick} />
+  if (!src || src === failedUrl) return <div className={className} style={{ ...base, ...placeholder(seed) }} onClick={onClick} />
   return (
     <div className={className} style={{ ...base, background: '#1B1B1B' }} onClick={onClick}>
-      <img key={url} src={url} alt="" loading="lazy" draggable={false} onError={() => setFailedUrl(url)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+      <img key={src} src={src} alt="" loading="lazy" draggable={false} onError={() => setFailedUrl(src)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
     </div>
   )
 }

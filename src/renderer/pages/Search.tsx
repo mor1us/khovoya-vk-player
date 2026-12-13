@@ -13,6 +13,8 @@ import { asPlaylist } from '../store/sc'
 import { ScLink, isScUrl } from './ScLink'
 import { useHScroll, Arrows } from '../ui/HScroll'
 import { isPhone } from '../ui/layout'
+import { ScConnectionButtons } from '../ui/ScConnection'
+import { useScConnection } from '../store/scConnection'
 
 type Where = 'all' | 'vk' | 'sc'
 
@@ -31,6 +33,7 @@ function SearchResults({ q }: { q: string }) {
   const [scPl, setScPl] = useState<Playlist[]>([])
   const [scPeople, setScPeople] = useState<{ query: string; users: ScArtist[] }>()
   const where = useUi((s) => s.searchWhere)
+  const scRevision = useScConnection((s) => s.revision)
   const showScPeople = where !== 'vk' && !isPhone()
   const [noMixes, setNoMixes] = useState(localStorage.getItem('noMixes') === '1')
   const toggleNoMixes = () => { localStorage.setItem('noMixes', noMixes ? '0' : '1'); setNoMixes(!noMixes) }
@@ -53,20 +56,21 @@ function SearchResults({ q }: { q: string }) {
     setSc(null); setScErr('')
     window.api.invoke('sc:search', q).then((r) => alive && setSc(byDate ? [...r].sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0)) : r)).catch((e) => { if (alive) { setSc([]); setScErr((e as Error).message) } })
     return () => { alive = false }
-  }, [q, byDate])
+  }, [q, byDate, scRevision])
   useEffect(() => { // плейлисты SoundCloud — отдельным рядом
     if (!q) return
     let alive = true
     setScPl([])
     window.api.invoke('sc:searchPlaylists', q).then((r) => alive && setScPl(r.map(asPlaylist))).catch(() => {})
     return () => { alive = false }
-  }, [q])
+  }, [q, scRevision])
   useEffect(() => {
     if (!q || !showScPeople) return
     let alive = true
+    setScPeople(undefined)
     window.api.invoke('sc:users', q, 6).then((users) => { if (alive) setScPeople({ query: q, users }) }).catch(() => {})
     return () => { alive = false }
-  }, [q, showScPeople])
+  }, [q, showScPeople, scRevision])
   const vkTracks = res?.tracks ?? []
   const scTracks = sc ?? []
   const pending = (where !== 'sc' && !res && !err) || (where !== 'vk' && sc === null)
@@ -102,7 +106,7 @@ function SearchResults({ q }: { q: string }) {
       </div>
       <div className="pagescroll" ref={scroll}>
       {err && where !== 'sc' && <div className="empty-state">{err}</div>}
-      {scErr && where !== 'vk' && <div className="scdown"><SrcBadge src="sc" />{scErr}</div>}
+      {scErr && where !== 'vk' && <div className="scdown sc-connection-banner"><SrcBadge src="sc" /><span>{scErr}</span><ScConnectionButtons /></div>}
       {artists.length > 0 && <div className="artists">{artists.map((a) => (
         <button key={a.key} className={a.src} title={a.src === 'sc' ? 'Профиль SoundCloud' : 'Артист ВКонтакте'}
           onClick={() => useUi.getState().openArtist(a)}>

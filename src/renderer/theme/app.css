@@ -503,6 +503,15 @@ html.no-anim *{animation:none!important;transition:none!important}
 .scdown b{color:#FF9A5C;font-weight:600}
 .scdown .srcb{margin-top:1px}
 .scdown .btn-s{margin-left:auto;flex:none;align-self:center}
+.sc-connection-actions,.sc-connection-modes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sc-connection-banner{align-items:center;flex-wrap:wrap}
+.sc-connection-banner>span:not(.srcb){flex:1 1 190px}
+.sc-connection-banner .btn-s{margin-left:0}
+.sc-connection-settings{padding-bottom:16px}
+.sc-connection-settings .sc-connection-modes{width:fit-content;margin:12px 0}
+.sc-connection-address,.sc-connection-status{display:grid;gap:8px;margin:12px 0;color:var(--t2)}
+.sc-connection-address .filter{width:min(100%,400px)}
+.sc-connection-error{color:var(--bad)}
 .scok{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2);margin:-4px 0 12px}
 .scok i{width:7px;height:7px;border-radius:50%;background:var(--g)}
 .scok.wait i{background:var(--t3);animation:dot 1s infinite}

@@ -133,10 +133,9 @@ export function bars(samples: number[], n: number, height = 140): number[] {
   return out.map((v) => Math.max(0.08, Math.min(1, v / top)))
 }
 
-/** В России SoundCloud открывается только через VPN — говорим об этом прямо. */
-export const SC_DOWN = 'SoundCloud недоступен. В России он открывается только через VPN — включи VPN и попробуй снова'
-export const SC_NEED_KEY = 'Чтобы SoundCloud заработал без VPN, один раз включи VPN и открой вкладку SoundCloud — Хвоя запомнит ключ, дальше можно без VPN'
-export const SC_KEY_OLD = 'Ключ SoundCloud устарел. Включи VPN на минуту и открой вкладку SoundCloud — Хвоя обновит ключ, потом снова можно без VPN'
+export const SC_DOWN = 'SoundCloud не отвечает. Проверь подключение'
+export const SC_NEED_KEY = 'Не удалось получить ключ SoundCloud. Проверь подключение'
+export const SC_KEY_OLD = 'Не удалось обновить ключ SoundCloud. Проверь подключение'
 export class ScUnavailable extends Error {}
 export class ScAuthLost extends Error {}
 
@@ -153,6 +152,7 @@ export class SoundCloud {
   private cidJob: Promise<string> | null = null
   /** Нет связи — минуту не стучимся на этот адрес, чтобы поиск и Волна ВК не ждали SoundCloud. */
   private down = new Map<string, number>()
+  private connectionRevision = 0
   private keyProblem: 'missing' | 'expired' | null = null
   private now: () => number
   private timeoutMs: number
@@ -169,6 +169,13 @@ export class SoundCloud {
     if (this.keyProblem === 'expired') return { ok: false, message: SC_KEY_OLD, hasKey }
     if (this.isDown(new URL(API).host)) return { ok: false, message: SC_DOWN, hasKey }
     return { ok: true, hasKey }
+  }
+
+  resetConnection() {
+    this.connectionRevision++
+    this.down.clear()
+    this.keyProblem = null
+    this.cidJob = null
   }
 
   private isDown(host: string) { return this.now() < (this.down.get(host) ?? 0) }
@@ -190,15 +197,16 @@ export class SoundCloud {
   /** Запрос с ограничением по времени: заблокированный адрес часто просто молчит. */
   private async get(url: string, headers: Record<string, string>, method = 'GET') {
     const host = new URL(url).host
+    const revision = this.connectionRevision
     if (this.isDown(host)) throw new ScUnavailable(SC_DOWN)
     const ac = new AbortController()
     const tm = setTimeout(() => ac.abort(), this.timeoutMs)
     try {
       const r = await this.fetch(url, { headers, signal: ac.signal, method })
-      this.down.delete(host)
+      if (revision === this.connectionRevision) this.down.delete(host)
       return r
     } catch (e) {
-      this.markDown(host, ac.signal.aborted ? `нет ответа за ${this.timeoutMs / 1000} с` : String((e as Error)?.message ?? e))
+      if (revision === this.connectionRevision) this.markDown(host, ac.signal.aborted ? `нет ответа за ${this.timeoutMs / 1000} с` : 'ошибка сети')
       throw new ScUnavailable(SC_DOWN)
     } finally { clearTimeout(tm) }
   }
@@ -211,13 +219,19 @@ export class SoundCloud {
 
   /** Достать свежий ключ с сайта (основного или мобильного). */
   private async fetchKey(): Promise<string> {
+    const revision = this.connectionRevision
     let blocked = false
     for (const page of SITES) {
       try {
         const scripts = findScriptUrls(await this.text(page)).reverse()
         for (const s of scripts) {
           const id = findClientId(await this.text(s).catch((e) => { if (e instanceof ScUnavailable) throw e; return '' }))
-          if (id) { this.cid = id; this.store.set(id); this.keyProblem = null; this.log('soundcloud: ключ получен и сохранён'); return id }
+          if (id) {
+            if (revision === this.connectionRevision) {
+              this.cid = id; this.store.set(id); this.keyProblem = null; this.log('soundcloud: ключ получен и сохранён')
+            }
+            return id
+          }
         }
       } catch (e) { if (e instanceof ScUnavailable) blocked = true }
     }
@@ -227,9 +241,10 @@ export class SoundCloud {
 
   async clientId(force = false): Promise<string> {
     if (this.cid && !force) return this.cid
+    const revision = this.connectionRevision
     this.cidJob ??= this.fetchKey()
-      .catch((e) => { if (e instanceof ScUnavailable) this.keyProblem = this.cid ? 'expired' : 'missing'; throw e })
-      .finally(() => { this.cidJob = null })
+      .catch((e) => { if (revision === this.connectionRevision && e instanceof ScUnavailable) this.keyProblem = this.cid ? 'expired' : 'missing'; throw e })
+      .finally(() => { if (revision === this.connectionRevision) this.cidJob = null })
     return this.cidJob
   }
 
@@ -237,18 +252,20 @@ export class SoundCloud {
   async prepare(): Promise<ScStatus> {
     if (!this.cid) await this.clientId().catch(() => {})
     else await this.refreshKey()
-    if (this.cid) await this.suggest('a', 1).catch(() => {})
-    return this.status()
+    if (!this.cid) return { ok: false, message: SC_NEED_KEY, hasKey: false }
+    try { await this.suggest('a', 1); return { ok: true, hasKey: true } }
+    catch { return { ok: false, message: this.status().message ?? SC_DOWN, hasKey: true } }
   }
 
   /** Тихо обновить ключ, пока сайт открывается (например, с VPN), — чтобы потом дольше работать без VPN. */
   async refreshKey(maxAgeMs = 12 * 3600_000): Promise<void> {
     const at = this.store.at?.() ?? 0
     if (this.cid && at && this.now() - at < maxAgeMs) return
-    await this.fetchKey().catch(() => {})
+    await this.clientId(true).catch(() => {})
   }
 
   private async api(path: string, params: Record<string, string | number> = {}, retried = false, method = 'GET', needAuth = false): Promise<any> {
+    const revision = this.connectionRevision
     const cid = await this.clientId()
     const u = new URL(path.startsWith('http') ? path : API + path)
     for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v))
@@ -262,9 +279,12 @@ export class SoundCloud {
     // 401 на то, что открыто всем, — дело не в ключе, а в протухшем входе: повторяем без него
     if (r.status === 401 && token && !needAuth) { this.forgetAuth(); return this.api(path, params, retried, method, needAuth) }
     if ((r.status === 401 || r.status === 403) && !retried) { await this.clientId(true); return this.api(path, params, true, method, needAuth) }
-    if ((r.status === 403 || r.status === 451) && retried && method === 'GET' && !needAuth) { this.markDown(new URL(API).host, `ответ ${r.status} — похоже, доступ из этой страны закрыт`); throw new ScUnavailable(SC_DOWN) }
+    if ((r.status === 403 || r.status === 451) && retried && method === 'GET' && !needAuth) {
+      if (revision === this.connectionRevision) this.markDown(new URL(API).host, `ответ ${r.status}`)
+      throw new ScUnavailable(SC_DOWN)
+    }
     if (!r.ok) { this.log(`soundcloud: ${u.pathname} → ${r.status}`); throw new Error(`SoundCloud ответил ${r.status}`) }
-    this.keyProblem = null
+    if (revision === this.connectionRevision) this.keyProblem = null
     if (method !== 'GET') return null
     return r.json()
   }
@@ -549,7 +569,7 @@ export class SoundCloud {
     if (status >= 200 && status < 300) return
     if (status === 404) return // состояние проверяется по списку подписок после запроса
     this.log(`soundcloud: отписка → ${status || 'нет связи'}`)
-    if (status === 0) throw new ScUnavailable('SoundCloud не ответил — проверь VPN')
+    if (status === 0) throw new ScUnavailable(SC_DOWN)
     if (status === 401) throw new ScAuthLost('Вход в SoundCloud устарел — войди заново во вкладке SoundCloud')
     throw new Error(`SoundCloud не принял отписку (ответ ${status})`)
   }
@@ -566,7 +586,7 @@ export class SoundCloud {
     if (status >= 200 && status < 300) return
     if (!on && status === 404) return // лайка и так нет
     this.log(`soundcloud: ${on ? 'лайк' : 'снятие лайка'} → ${status || 'нет связи'}`)
-    if (status === 0) throw new ScUnavailable('SoundCloud не ответил — проверь VPN')
+    if (status === 0) throw new ScUnavailable(SC_DOWN)
     if (status === 401) throw new ScAuthLost('Вход в SoundCloud устарел — войди заново во вкладке SoundCloud')
     throw new Error(`SoundCloud не принял ${on ? 'лайк' : 'снятие лайка'} (ответ ${status})`)
   }

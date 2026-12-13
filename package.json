@@ -1,7 +1,7 @@
 {
   "name": "khvoya",
   "productName": "Хвоя",
-  "version": "0.4.64",
+  "version": "0.4.65",
   "description": "Свой плеер для музыки ВК без рекламы",
   "main": "out/main/index.js",
   "author": "Мориус",
@@ -12,12 +12,13 @@
     "dev:design": "vite --host 127.0.0.1",
     "fixtures": "node --experimental-strip-types dev/make-fixtures.mts",
     "build": "electron-vite build",
+    "prepare:byedpi": "node --experimental-strip-types dev/prepare-byedpi.mts",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "lint": "node --experimental-strip-types ./node_modules/eslint/bin/eslint.js --flag unstable_native_nodejs_ts_config .",
     "check": "npm run lint && npm run typecheck && npm test",
     "test": "vitest run",
     "release:push": "node --experimental-strip-types dev/release.mts",
-    "dist": "electron-vite build && electron-builder --win",
+    "dist": "npm run prepare:byedpi && electron-vite build && electron-builder --win",
     "build:mobile": "vite build --config vite.mobile.config.ts && cap sync android",
     "dist:android": "npm run build:mobile && cd android && ./gradlew assembleRelease"
   },
@@ -77,6 +78,9 @@
     "asarUnpack": [
       "node_modules/ffmpeg-static/**",
       "node_modules/@koromix/koffi-win32-*/**"
+    ],
+    "extraResources": [
+      { "from": "build/byedpi", "to": "byedpi" }
     ],
     "extraMetadata": {
       "main": "out/main/index.js"

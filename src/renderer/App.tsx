@@ -17,6 +17,7 @@ import { DialogHost } from './ui/Dialog'
 import { applySettings } from './store/settings'
 import { bindDiscord } from './store/discord'
 import { useSc } from './store/sc'
+import { loadScConnection } from './store/scConnection'
 import { useHistory } from './store/history'
 import { bindUpdates } from './store/updates'
 import { UpdateBanner } from './ui/UpdateBanner'
@@ -51,7 +52,10 @@ function boot() {
     document.documentElement.classList.toggle('paused-ui', renderIdle)
   }
   window.api.on('sys:state', applyWindowActivity)
-  if (!isPhone()) applyWindowActivity({ background: document.hidden, renderIdle: document.hidden || !document.hasFocus() })
+  if (!isPhone()) {
+    applyWindowActivity({ background: document.hidden, renderIdle: document.hidden || !document.hasFocus() })
+    void loadScConnection()
+  }
   window.api.invoke('settings:get').then(applySettings).catch(() => {})
   window.api.on('tray:cmd', (c: string) => { if (c === 'toggle') void player.getState().toggle(); if (c === 'next') void player.getState().next(); if (c === 'previous') void player.getState().prev(); if (c === 'pause') player.getState().pause(); if (c === 'like') toggleCurrentLike(); if (c === 'dislike') dislikeCurrentTrack() })
 }

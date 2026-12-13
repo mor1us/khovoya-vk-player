@@ -3,4 +3,5 @@ dev/fixtures/
 dist/
 node_modules/
 out/
+build/byedpi/
 dist-probe/

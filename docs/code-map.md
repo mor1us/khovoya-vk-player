@@ -20,6 +20,7 @@
 | «Общий поиск → подсказки сверху» | [TopBar.tsx](../src/renderer/ui/TopBar.tsx), [searchSuggest.ts](../src/renderer/ui/searchSuggest.ts) | Запросы к ВК, подсказки и профили SoundCloud, история из `store/ui.ts`. |
 | «Общий поиск → выдача / фильтр ВК или SC» | [Search.tsx](../src/renderer/pages/Search.tsx) | `mergeSearch.ts`, `searchTags.ts`; ВК и SoundCloud запрашиваются отдельно. Ссылка SoundCloud открывается через [ScLink.tsx](../src/renderer/pages/ScLink.tsx). |
 | «SoundCloud → Лайки / Плейлисты / Лента» | [SoundCloud.tsx](../src/renderer/pages/SoundCloud.tsx) | `store/sc.ts`, `main/sc/soundcloud.ts`, `main/sc/scAuth.ts`. |
+| «Настройки → SoundCloud», «Поиск / SoundCloud → Включить ByeDPI» | [ScConnection.tsx](../src/renderer/ui/ScConnection.tsx) | `store/scConnection.ts` → `main/ipc/scConnection.ts` → `main/sc/connection.ts`. Выбранный маршрут хранится в `soundcloud-connection.json`. |
 | «Плейлист → поиск / перетащить трек / удалить» | [PlaylistPage.tsx](../src/renderer/pages/PlaylistPage.tsx), [VirtualTrackList.tsx](../src/renderer/ui/VirtualTrackList.tsx) | `playlists.ts` использует ключ сервиса, владельца и плейлиста из `playlistLogic.ts`. Локальные списки сохраняет `localPlaylists.ts`, списки ВК меняются через `pl:*`. |
 | «Плейлист / ссылка SoundCloud → перенести в ВК» | [PlaylistActions.tsx](../src/renderer/ui/PlaylistActions.tsx) | `transfer.ts` → `shared/match.ts` → `playlists.createPlaylistWith`. |
 | «Большой плеер / нижний мини-плеер» | [Stage.tsx](../src/renderer/ui/Stage.tsx), `Stage` / `MiniBar`; [Waveform.tsx](../src/renderer/ui/Waveform.tsx) | `store/player.ts`, `playerInstance.ts`, `player/engine.ts`. Широкая раскладка включается в `App.tsx` с 1100 px. |
@@ -64,6 +65,7 @@
 | `vk/mock.ts`, `vk/mockServer.ts` | Тестовый каталог и локальная выдача треков для `dev:mock`. |
 | `sc/scAuth.ts` | Окно входа и сессия SoundCloud, действия, для которых используется сайт. |
 | `sc/soundcloud.ts` | Поиск, профили, лайки, подписки, плейлисты, лента, потоки, форма волны и комментарии SoundCloud. |
+| `sc/connection.ts`, `sc/localProxy.ts`, `sc/mediaRelay.ts` | Настраивают маршрут сессии SoundCloud, запускают ByeDPI на loopback и подают по тому же маршруту звук и обложки из сетей SoundCloud. Встроенный режим поднимается при старте, если был выбран. Проверка открывает сайт, делает запрос к каталогу и читает начало звука, при HLS — фрагмент. |
 | `metadata/artistTracks.ts`, `metadata/artistTracksLogic.ts` | Получение и сопоставление недостающих метаданных трека, с ограничениями по источнику. |
 | `downloads/manager.ts` | Очередь задач, прогресс, отмена, индекс и подготовка параметров ffmpeg. |
 | `downloads/runtime.ts` | Файловые операции, запуск ffmpeg, обложки и протокол локального воспроизведения. |
@@ -133,6 +135,7 @@
 - **Плеер и Волна.** `player-store`, `engine-refresh`, `queue`, `crossfade`, `shuffle`, `history`, `stats`, `wave`, `wave-tune`, `mixes`.
 - **ВК и подписки.** `vk-client`, `vk-audio`, `vk-models`, `catalog`, `web-session`, `captcha`, `profile-follow`, `vk-web-artists`, `vk-web-artist-loading`, `artist-subscriptions`, `artist-subscriptions-ipc`.
 - **SoundCloud, артист и поиск.** `soundcloud`, `sc-auth`, `sc-store`, `sc-comments`, `artists`, `artist-track-metadata`, `feed-artists`, `local-artists`, `search-suggest`, `search-tags`, `merge-search`, `match`.
+- **Подключение SoundCloud.** `sc-connection` — проверка адресов, изоляция маршрута, HLS, перемотка и отказы. Для встроенного способа в dev подготовь программу через `npm run prepare:byedpi`. Windows-релиз делает это автоматически.
 - **Плейлисты, меню, загрузки, настройки.** `playlists-store`, `daily`, `source`, `nav`, `layout`, `ui-utils`, `downloads`, `filename`, `settings`, `storage`, `discord`, `updates`, `boot`, `ipc`, `register-core`.
 - **Повтор после сбоя и смена источника.** `audit-regressions` проверяет догрузку Волны, кэш плейлистов с одинаковым номером, повтор загрузки «Для тебя» и запись локальных плейлистов.
 - **Экономный режим.** `window-activity` проверяет фокус, трей и F5, `wave-canvas` — ограничение кадров, повторное использование буфера и остановку отрисовки, `engine-refresh` — возобновление звука после паузы.
