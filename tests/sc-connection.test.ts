@@ -45,6 +45,11 @@ describe('маршруты SoundCloud', () => {
       expect(await conn.set(proxy)).toMatchObject({ ...proxy, mediaBase: expect.stringMatching(/^http:\/\/127\.0\.0\.1:/) })
       expect(save).toHaveBeenCalledWith(proxy)
       expect(changed).toHaveBeenCalledTimes(1)
+      const zapret = { mode: 'zapret', proxy: proxy.proxy, zapretAlternate: true } as const
+      expect(await conn.set(zapret)).toMatchObject(zapret)
+      expect(save).toHaveBeenLastCalledWith(zapret)
+      expect(session.setProxy).toHaveBeenLastCalledWith({ mode: 'system' })
+      expect(conn.mediaUrl(audio)).toBe(audio)
       await conn.set({ mode: 'system', proxy: proxy.proxy })
       expect(conn.mediaUrl(audio)).toBe(audio)
     } finally { conn.stop() }

@@ -173,9 +173,10 @@ async function setup() {
     if (MOCK) return { ok: true, hasKey: true }
     return sc.status()
   })
-  handle('sc:prepare', () => {
+  handle('sc:prepare', (retry) => {
     if (scDownTest()) return { ok: false, message: SC_NEED_KEY, hasKey: false }
     if (MOCK) return { ok: true, hasKey: true }
+    if (retry) sc.resetConnection()
     return sc.prepare()
   })
   // Аккаунт SoundCloud: вход через окно сайта, дальше — лайки, плейлисты, лента, лайк прямо на SoundCloud

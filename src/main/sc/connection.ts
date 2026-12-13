@@ -38,7 +38,7 @@ export class ScConnection {
   ) {}
 
   state(): ScConnectionState {
-    return { ...this.config, mediaBase: this.config.mode !== 'system' && !this.error ? this.relay?.base : undefined, error: this.error }
+    return { ...this.config, mediaBase: this.route.mode === 'pac_script' && !this.error ? this.relay?.base : undefined, error: this.error }
   }
 
   async restore(saved: unknown) {
@@ -66,7 +66,7 @@ export class ScConnection {
   private async apply(config: ScConnectionConfig, persist: boolean) {
     const signal = this.lifecycle.signal
     signal.throwIfAborted()
-    if (this.config.mode === config.mode && this.config.proxy === config.proxy && !this.error) return this.state()
+    if (this.config.mode === config.mode && this.config.proxy === config.proxy && !this.error && config.mode !== 'zapret') return this.state()
     let child: LocalScProxy | null = null
     let relay = this.relay
     let route: ProxyConfig = { mode: 'system' }

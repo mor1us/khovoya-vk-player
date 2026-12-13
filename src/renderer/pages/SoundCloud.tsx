@@ -57,7 +57,14 @@ export function SoundCloud() {
   const scroll = useRef<HTMLDivElement>(null)
   const accRow = useHScroll()
   const khRow = useHScroll()
-  const check = () => { setSt(null); window.api.invoke('sc:prepare').then(setSt).catch(() => {}) }
+  const checkId = useRef(0)
+  const check = (retry = false) => {
+    const id = ++checkId.current
+    setSt(null)
+    window.api.invoke('sc:prepare', retry)
+      .then((status) => { if (id === checkId.current) setSt(status) })
+      .catch(() => { if (id === checkId.current) setSt({ ok: false, hasKey: false }) })
+  }
   useEffect(() => {
     void useSc.getState().load()
     check() // берём/обновляем ключ, если сайт открывается, и проверяем связь
@@ -89,10 +96,11 @@ export function SoundCloud() {
         <Account />
       </div>
       <div className="pagescroll" ref={scroll}>
-      {down && <div className="scdown sc-connection-banner"><SrcBadge src="sc" /><span>{down}</span><ScConnectionButtons /><button className="btn-s" onClick={check}>Проверить снова</button></div>}
-      {st?.ok && <div className="scok"><i />Каталог SoundCloud доступен</div>}
-      {!down && <ScConnectionButtons />}
-      {!st && <div className="scok wait"><i />Проверяю связь с SoundCloud…</div>}
+      {down && <div className="scdown sc-connection-banner"><SrcBadge src="sc" /><span>{down}</span><ScConnectionButtons /><button className="btn-s" onClick={() => check(true)}>Проверить снова</button></div>}
+      {!down && <div className="sc-connection-bar">
+        <div className={'scok' + (st ? '' : ' wait')}><i />{st ? 'Каталог SoundCloud доступен' : 'Проверяю связь с SoundCloud…'}</div>
+        <ScConnectionButtons />
+      </div>}
       {accError && me && <div className="scdown"><SrcBadge src="sc" />{accError}</div>}
       <div className="scwaves"><WaveCard only={['sc', 'both']} /></div>
 
