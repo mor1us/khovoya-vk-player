@@ -21,9 +21,14 @@ describe('маршруты SoundCloud', () => {
     const children: ChildProcess[] = []
     const start = vi.spyOn(localProxy, 'startLocalScProxy').mockImplementation(async () => {
       const child = new ChildProcess()
+      vi.spyOn(child, 'kill').mockReturnValue(false)
       children.push(child)
       return { child, url: 'http://127.0.0.1:12345' }
     })
+    const crash = (child: ChildProcess) => {
+      Object.assign(child, { exitCode: 1 })
+      child.emit('exit', 1, null)
+    }
     const session = {
       setProxy: vi.fn(async () => {}),
       closeAllConnections: vi.fn(async () => {}),
@@ -36,10 +41,11 @@ describe('маршруты SoundCloud', () => {
       await conn.restore({ mode: 'zapret', proxy: '' })
       const restored = conn.state()
       expect(restored).toMatchObject({ mode: 'auto', mediaBase: expect.stringMatching(/^http:\/\/127\.0\.0\.1:/) })
-      children[0].emit('exit', 1)
+      crash(children[0])
       await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(2))
+      expect(children[0].kill).not.toHaveBeenCalled()
       expect(conn.state()).toEqual(restored)
-      children[1].emit('exit', 1)
+      crash(children[1])
       await new Promise(resolve => setImmediate(resolve))
       expect(start).toHaveBeenCalledTimes(2)
       expect(conn.state().error).toContain('Переподключить')

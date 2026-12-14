@@ -105,7 +105,7 @@ export class ScConnection {
     this.route = route
     this.config = config
     this.error = undefined
-    old?.child.kill()
+    if (old && old.child.exitCode === null && old.child.signalCode === null) old.child.kill()
     if (child) child.child.once('exit', () => this.recover(child))
     this.changed()
     this.log(`soundcloud: способ подключения изменён (${config.mode})`)
