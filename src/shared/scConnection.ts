@@ -1,11 +1,5 @@
-export type ScConnectionMode = 'system' | 'local' | 'alternate' | 'proxy' | 'zapret'
-export type ZapretAction = 'status' | 'start' | 'alternate'
-export type ZapretStatus = {
-  running: boolean | null
-  version: string
-  started?: boolean
-}
-export type ScConnectionConfig = { mode: ScConnectionMode; proxy: string; zapretAlternate?: boolean }
+export type ScConnectionMode = 'system' | 'auto' | 'proxy'
+export type ScConnectionConfig = { mode: ScConnectionMode; proxy: string }
 export type ScConnectionState = ScConnectionConfig & { mediaBase?: string; error?: string }
 export type ScConnectionCheck = { site: boolean; catalog: boolean; audio: boolean; audioTested?: boolean }
 
@@ -30,19 +24,20 @@ export function scMediaTarget(raw: string): URL | null {
 
 export function normalizeScConnection(value: unknown): ScConnectionConfig {
   if (!value || typeof value !== 'object') throw new Error('Выбери способ подключения SoundCloud')
-  const v = value as Partial<ScConnectionConfig>
-  if (v.mode !== 'system' && v.mode !== 'local' && v.mode !== 'alternate' && v.mode !== 'proxy' && v.mode !== 'zapret') {
+  const v = value as { mode?: unknown; proxy?: unknown }
+  // Ранее выбранный встроенный способ заменяем автоматическим. Адрес личного прокси сохраняется.
+  const mode = v.mode === 'local' || v.mode === 'alternate' || v.mode === 'zapret' ? 'auto' : v.mode
+  if (mode !== 'system' && mode !== 'auto' && mode !== 'proxy') {
     throw new Error('Выбери способ подключения SoundCloud')
   }
   const raw = typeof v.proxy === 'string' ? v.proxy.trim() : ''
-  const profile = v.mode === 'zapret' && v.zapretAlternate === true ? { zapretAlternate: true } : {}
-  if (!raw && v.mode !== 'proxy') return { mode: v.mode, proxy: '', ...profile }
+  if (!raw && mode !== 'proxy') return { mode, proxy: '' }
   // Требуем явный порт, включая стандартный 443, который URL убирает из .port.
   const format = /^(https?|socks5):\/\/(\[[\da-f:]+\]|[\w.-]+):(\d{1,5})\/?$/i.exec(raw)
   try {
     if (format && +format[3] > 0) {
       const url = new URL(raw)
-      if (+format[3] <= 65535) return { mode: v.mode, proxy: format[1].toLowerCase() + '://' + url.hostname + ':' + +format[3], ...profile }
+      if (+format[3] <= 65535) return { mode, proxy: format[1].toLowerCase() + '://' + url.hostname + ':' + +format[3] }
     }
   } catch { /* покажем одну подсказку для любого неверного адреса */ }
   throw new Error('Введи адрес и порт прокси, например socks5://127.0.0.1:1080. Поддерживаются SOCKS5, HTTP и HTTPS без пароля.')

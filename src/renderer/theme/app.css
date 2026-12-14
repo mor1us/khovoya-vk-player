@@ -503,20 +503,23 @@ html.no-anim *{animation:none!important;transition:none!important}
 .scdown b{color:#FF9A5C;font-weight:600}
 .scdown .srcb{margin-top:1px}
 .scdown .btn-s{margin-left:auto;flex:none;align-self:center}
-.sc-connection-actions,.sc-connection-modes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sc-connection-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sc-connection-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 16px}
 .sc-connection-bar .scok{margin:0}
-.sc-connection-actions .btn-s,.sc-connection-banner .btn-s,.sc-connection-modes button{flex:none;min-height:36px;white-space:nowrap;justify-content:center}
-.sc-connection-actions .btn-s:disabled,.sc-connection-modes button:disabled{opacity:.55;cursor:default}
+.sc-connection-actions .btn-s,.sc-connection-banner .btn-s{flex:none;min-height:36px;justify-content:center;max-width:100%;height:auto;white-space:normal}
+.sc-connection-actions .btn-s:disabled,.sc-connection-settings .tg:disabled{opacity:.55;cursor:default}
 .sc-connection-banner{align-items:center;flex-wrap:wrap}
 .sc-connection-banner>span:not(.srcb){flex:1 1 190px}
 .sc-connection-banner .btn-s{margin-left:0}
 .sc-connection-settings{padding-bottom:16px}
 .sc-connection-settings .item{flex-wrap:wrap}
 .sc-connection-settings .item .l{flex:1 1 220px}
-.sc-connection-settings .item .btn-s{flex:none}
+.sc-connection-settings .tg.on{background:#FF5500}
+.sc-connection-extra{margin-top:20px;color:var(--t2);font-size:13px}
+.sc-connection-extra summary{cursor:pointer;width:fit-content;padding:8px 0}
+.sc-connection-extra summary:hover{color:var(--text)}
+.sc-connection-extra summary:active{opacity:.75}
 .sc-connection-settings .sc-connection-status{line-height:1.45;font-size:13px}
-.sc-connection-settings .sc-connection-modes{width:fit-content;max-width:100%;margin:12px 0;display:flex;flex-wrap:wrap;height:auto}
 .sc-connection-settings .item .l span{color:var(--t2)}
 .sc-connection-address,.sc-connection-status{display:grid;gap:8px;margin:12px 0;color:var(--t2)}
 .sc-connection-address .filter{width:min(100%,400px)}

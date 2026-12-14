@@ -27,6 +27,7 @@ export class ScConnection {
   private queue = Promise.resolve()
   private lifecycle = new AbortController()
   private error: string | undefined
+  private lastRestart = 0
 
   constructor(
     private session: Pick<Session, 'setProxy' | 'closeAllConnections' | 'resolveProxy'>,
@@ -66,12 +67,12 @@ export class ScConnection {
   private async apply(config: ScConnectionConfig, persist: boolean) {
     const signal = this.lifecycle.signal
     signal.throwIfAborted()
-    if (this.config.mode === config.mode && this.config.proxy === config.proxy && !this.error && config.mode !== 'zapret') return this.state()
+    if (this.config.mode === config.mode && this.config.proxy === config.proxy && !this.error && config.mode !== 'auto') return this.state()
     let child: LocalScProxy | null = null
     let relay = this.relay
     let route: ProxyConfig = { mode: 'system' }
     try {
-      if (config.mode === 'local' || config.mode === 'alternate') child = await startLocalScProxy(this.resources, config.mode === 'alternate', signal)
+      if (config.mode === 'auto') child = await startLocalScProxy(this.resources, signal, this.log)
       const proxy = child?.url ?? (config.mode === 'proxy' ? config.proxy : '')
       if (proxy) {
         route = scProxyConfig(proxy)
@@ -88,6 +89,7 @@ export class ScConnection {
       }
       await this.session.closeAllConnections()
       signal.throwIfAborted()
+      if (child && child.child.exitCode !== null) throw new Error('Встроенный обход остановился при запуске')
       if (persist) this.persist(config)
     } catch (e) {
       child?.child.kill()
@@ -104,14 +106,21 @@ export class ScConnection {
     this.config = config
     this.error = undefined
     old?.child.kill()
-    child?.child.once('exit', () => {
-      if (this.local === child && !signal.aborted) {
-        this.error = 'Встроенный обход остановился. Включи его заново или выбери другой способ.'
-        this.log('soundcloud: встроенный обход остановился')
-      }
-    })
+    if (child) child.child.once('exit', () => this.recover(child))
     this.changed()
     this.log(`soundcloud: способ подключения изменён (${config.mode})`)
     return this.state()
+  }
+
+  private recover(stopped: LocalScProxy) {
+    if (this.local !== stopped || this.lifecycle.signal.aborted) return
+    this.error = 'Автоподключение остановилось. Нажми «Переподключить».'
+    this.log('soundcloud: локальный прокси остановился')
+    // Учитываем смену режима во время перезапуска и не уходим в цикл при отказе Windows.
+    this.queue = this.queue.then(async () => {
+      if (this.local !== stopped || this.lifecycle.signal.aborted || Date.now() - this.lastRestart < 60_000) return
+      this.lastRestart = Date.now()
+      await this.apply(this.config, false)
+    }).catch(() => this.log('soundcloud: не удалось восстановить локальный прокси'))
   }
 }

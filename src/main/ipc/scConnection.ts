@@ -1,8 +1,7 @@
-import { app, net } from 'electron'
+import { app } from 'electron'
 import { join } from 'node:path'
 import { defaultScConnection, normalizeScConnection, type ScConnectionState } from '../../shared/scConnection'
 import { ScConnection } from '../sc/connection'
-import { createZapret } from '../sc/zapret'
 import { probeScAudio } from '../sc/mediaRelay'
 import { scMediaFetch } from '../sc/mediaFetch'
 import { scSession } from '../sc/scAuth'
@@ -16,19 +15,6 @@ export async function registerScConnection(sc: SoundCloud, mock: boolean, mockDo
   const roots = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'build')
   const fetchMedia = (url: string, init?: RequestInit) => scMediaFetch(session, url, init)
   const conn = new ScConnection(session, roots, saved.write, () => sc.resetConnection(), log, fetchMedia)
-  const zapret = createZapret(join(app.getPath('userData'), 'zapret'), (url, init) => net.fetch(url, init))
-  handle('sc:zapret', async action => {
-    if (mock) return { running: action !== 'status', version: 'тест' }
-    try {
-      const status = await zapret(action)
-      log(`soundcloud: Zapret ${action}, процесс ${status.running}, запуск из Хвои ${!!status.started}`)
-      return status
-    } catch (e) {
-      const message = (e as Error).message
-      log(`soundcloud: Zapret ${action === 'alternate' ? 'alternate' : 'start'}, ошибка запуска`)
-      throw new Error(/^[А-ЯЁ]/.test(message) ? message : 'Не удалось подготовить Zapret. Проверь доступ к папке Хвои.', { cause: e })
-    }
-  })
   let mockState: ScConnectionState = defaultScConnection
   let pending: ReturnType<typeof checkConnection> | undefined
   app.once('before-quit', () => conn.stop())
@@ -45,9 +31,7 @@ export async function registerScConnection(sc: SoundCloud, mock: boolean, mockDo
     }
     const start = Date.now()
     const mode = conn.state().mode
-    if (mode === 'zapret' && !(await zapret('status')).running) {
-      throw new Error('Zapret не запущен. Нажми «Запустить Zapret» в настройках SoundCloud.')
-    }
+    if (conn.state().error) throw new Error(conn.state().error)
     const failure = (stage: string, reason: unknown) => {
       const code = String((reason as Error)?.message).match(/ERR_[A-Z_]+/)?.[0]
       const detail = code ?? ((reason as Error)?.name === 'TimeoutError' ? 'таймаут' : 'ошибка ответа')

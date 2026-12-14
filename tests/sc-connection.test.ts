@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { runInNewContext } from 'node:vm'
+import { ChildProcess } from 'node:child_process'
+import * as localProxy from '../src/main/sc/localProxy'
 import { normalizeScConnection, scMediaSource } from '../src/shared/scConnection'
 import { ScConnection, scProxyConfig } from '../src/main/sc/connection'
 import { fetchScMedia, probeScAudio, startScMediaRelay } from '../src/main/sc/mediaRelay'
@@ -8,6 +10,43 @@ const audio = 'https://cf-media.sndcdn.com/folder/song.mp3?sig=abc'
 const proxy = { mode: 'proxy', proxy: 'socks5://127.0.0.1:1080' } as const
 
 describe('маршруты SoundCloud', () => {
+  it('переносит прежние встроенные режимы в авто, сохраняя адрес личного прокси', () => {
+    for (const mode of ['local', 'alternate', 'zapret', 'auto']) {
+      expect(normalizeScConnection({ mode, proxy: proxy.proxy, zapretAlternate: true })).toEqual({ mode: 'auto', proxy: proxy.proxy })
+    }
+    expect(normalizeScConnection({ mode: 'system', proxy: '' })).toEqual({ mode: 'system', proxy: '' })
+  })
+
+  it('восстанавливает авто после запуска и одного сбоя без перезапуска по кругу', async () => {
+    const children: ChildProcess[] = []
+    const start = vi.spyOn(localProxy, 'startLocalScProxy').mockImplementation(async () => {
+      const child = new ChildProcess()
+      children.push(child)
+      return { child, url: 'http://127.0.0.1:12345' }
+    })
+    const session = {
+      setProxy: vi.fn(async () => {}),
+      closeAllConnections: vi.fn(async () => {}),
+      resolveProxy: vi.fn(async () => 'PROXY 127.0.0.1:12345')
+    }
+    const save = vi.fn()
+    const changed = vi.fn()
+    const conn = new ScConnection(session, '', save, changed, vi.fn(), vi.fn())
+    try {
+      await conn.restore({ mode: 'zapret', proxy: '' })
+      const restored = conn.state()
+      expect(restored).toMatchObject({ mode: 'auto', mediaBase: expect.stringMatching(/^http:\/\/127\.0\.0\.1:/) })
+      children[0].emit('exit', 1)
+      await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(2))
+      expect(conn.state()).toEqual(restored)
+      children[1].emit('exit', 1)
+      await new Promise(resolve => setImmediate(resolve))
+      expect(start).toHaveBeenCalledTimes(2)
+      expect(conn.state().error).toContain('Переподключить')
+      expect(save).not.toHaveBeenCalled()
+    } finally { conn.stop(); start.mockRestore() }
+  })
+
   it('принимает только один прокси с явным портом', () => {
     expect(normalizeScConnection(proxy)).toEqual(proxy)
     expect(normalizeScConnection({ ...proxy, proxy: 'https://Music.Example:443/' }).proxy).toBe('https://music.example:443')
@@ -45,12 +84,10 @@ describe('маршруты SoundCloud', () => {
       expect(await conn.set(proxy)).toMatchObject({ ...proxy, mediaBase: expect.stringMatching(/^http:\/\/127\.0\.0\.1:/) })
       expect(save).toHaveBeenCalledWith(proxy)
       expect(changed).toHaveBeenCalledTimes(1)
-      const zapret = { mode: 'zapret', proxy: proxy.proxy, zapretAlternate: true } as const
-      expect(await conn.set(zapret)).toMatchObject(zapret)
-      expect(save).toHaveBeenLastCalledWith(zapret)
+      const standard = { mode: 'system', proxy: proxy.proxy } as const
+      expect(await conn.set(standard)).toMatchObject(standard)
+      expect(save).toHaveBeenLastCalledWith(standard)
       expect(session.setProxy).toHaveBeenLastCalledWith({ mode: 'system' })
-      expect(conn.mediaUrl(audio)).toBe(audio)
-      await conn.set({ mode: 'system', proxy: proxy.proxy })
       expect(conn.mediaUrl(audio)).toBe(audio)
     } finally { conn.stop() }
   })

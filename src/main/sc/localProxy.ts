@@ -3,10 +3,11 @@ import { existsSync } from 'node:fs'
 import { createConnection, createServer } from 'node:net'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { startScTunnel } from './autoRoute'
 
 const loopback = '127.0.0.1'
 
-export async function startLocalScProxy(resources: string, alternate: boolean, signal: AbortSignal) {
+export async function startLocalScProxy(resources: string, signal: AbortSignal, log: (msg: string) => void) {
   const bin = join(resources, 'byedpi', 'ciadpi.exe')
   if (process.platform !== 'win32' || !existsSync(bin)) throw new Error('Встроенный обход недоступен в этой сборке Хвои')
   const port = await new Promise<number>((resolve, reject) => {
@@ -16,7 +17,9 @@ export async function startLocalScProxy(resources: string, alternate: boolean, s
     })
   })
   signal.throwIfAborted()
-  const args = ['--ip', loopback, '--port', String(port), '--no-udp', '--split', alternate ? '3+s' : '1+s']
+  // Смена способа только при отказе TLS. Без постоянного опроса и повторной загрузки треков.
+  const args = ['--ip', loopback, '--port', String(port), '--no-udp', '--no-domain', '--pf', '443',
+    '--timeout', '2', '--tlsrec', '1+s', '--auto=torst,ssl_err', '--split', '1+s', '--disorder', '3+s']
   const child = spawn(bin, args, { windowsHide: true, stdio: 'ignore' })
   let failed = false
   const stop = () => child.kill()
@@ -27,7 +30,12 @@ export async function startLocalScProxy(resources: string, alternate: boolean, s
     for (let attempt = 0; attempt < 20; attempt++) {
       if (failed) break
       await delay(50, undefined, { signal })
-      if (await socksReady(port) && !failed) return { url: 'socks5://' + loopback + ':' + port, child }
+      if (await socksReady(port) && !failed) {
+        const tunnel = await startScTunnel(port, log)
+        if (failed || signal.aborted) { tunnel.close(); break }
+        child.once('exit', tunnel.close)
+        return { url: tunnel.url, child }
+      }
     }
     throw new Error('Не удалось запустить встроенный обход SoundCloud')
   } catch (e) {

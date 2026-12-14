@@ -6,8 +6,8 @@ vi.mock('../src/renderer/store/ui', () => ({ useUi: { getState: () => ({ toast }
 
 describe('Настройки SoundCloud', () => {
   const invoke = vi.fn()
-  const previous = { mode: 'local', proxy: '' } as const
-  const config = { mode: 'zapret', proxy: '', zapretAlternate: true } as const
+  const previous = { mode: 'system', proxy: '' } as const
+  const config = { mode: 'auto', proxy: '' } as const
   beforeEach(() => {
     toast.mockReset()
     invoke.mockReset()
@@ -16,25 +16,25 @@ describe('Настройки SoundCloud', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('при отмене Windows оставляет прежнее подключение и позволяет повторить', async () => {
+  it('при ошибке запуска оставляет прежнее подключение и позволяет повторить', async () => {
     invoke.mockRejectedValueOnce(new Error('Запуск отменён'))
     await setScConnection(config)
     expect(invoke).toHaveBeenCalledOnce()
     expect(useScConnection.getState()).toMatchObject({ state: previous, busy: false, error: 'Запуск отменён', revision: 0 })
   })
 
-  it('не отключает ByeDPI, если статус процесса неизвестен', async () => {
-    invoke.mockResolvedValueOnce({ running: null })
+  it('отличает отсутствие связи от успешного запуска локального процесса', async () => {
+    invoke.mockResolvedValueOnce(config).mockResolvedValueOnce({ site: false, catalog: false, audio: false })
     await setScConnection(config)
-    expect(invoke).toHaveBeenCalledOnce()
-    expect(useScConnection.getState().state).toEqual(previous)
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('не ответил'), expect.anything())
+    expect(useScConnection.getState().state).toEqual(config)
   })
 
   it('применяет маршрут один раз и показывает успех только после проверки аудио', async () => {
-    invoke.mockResolvedValueOnce({ running: true }).mockResolvedValueOnce(config)
+    invoke.mockResolvedValueOnce(config)
       .mockResolvedValueOnce({ site: true, catalog: true, audio: false, audioTested: false })
     await Promise.all([setScConnection(config), setScConnection(config)])
-    expect(invoke.mock.calls).toEqual([['sc:zapret', 'alternate'], ['sc:connection', config], ['sc:checkConnection']])
+    expect(invoke.mock.calls).toEqual([['sc:connection', config], ['sc:checkConnection']])
     expect(useScConnection.getState()).toMatchObject({ state: config, busy: false, revision: 1 })
     expect(toast).not.toHaveBeenCalled()
   })
