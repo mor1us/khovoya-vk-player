@@ -1,9 +1,9 @@
 import type { ProxyConfig, Session } from 'electron'
-import { defaultScConnection, normalizeScConnection, scDomains, scMediaSource, type ScConnectionConfig, type ScConnectionState } from '../../shared/scConnection'
+import { defaultScConnection, normalizeScConnection, scDomains, scCaptchaHosts, scMediaSource, type ScConnectionConfig, type ScConnectionState } from '../../shared/scConnection'
 import { startLocalScProxy, type LocalScProxy } from './localProxy'
 import { startScMediaRelay } from './mediaRelay'
 
-/** Окна входа могут открывать Google/Apple. Их адреса остаются на обычном маршруте. */
+/** Маршрут сессии SoundCloud, включая необходимые хосты reCAPTCHA. Сервисы входа Google/Apple идут напрямую. */
 export function scProxyConfig(proxy: string): ProxyConfig {
   const [scheme, host] = proxy.split('://')
   const directive = (scheme === 'http' ? 'PROXY' : scheme.toUpperCase()) + ' ' + host
@@ -11,6 +11,8 @@ export function scProxyConfig(proxy: string): ProxyConfig {
   const script = `function FindProxyForURL(url, host) {
     host = host.toLowerCase().replace(/\\.$/, '');
     var domains = ${domains};
+    var captchaHosts = ${JSON.stringify(scCaptchaHosts)};
+    if (captchaHosts.indexOf(host) !== -1) return ${JSON.stringify(directive)};
     for (var i = 0; i < domains.length; i++) {
       if (host === domains[i] || dnsDomainIs(host, '.' + domains[i])) return ${JSON.stringify(directive)};
     }
@@ -81,11 +83,9 @@ export class ScConnection {
       signal.throwIfAborted()
       await this.session.setProxy(route)
       if (proxy) {
-        const [catalog, audio] = await Promise.all([
-          this.session.resolveProxy('https://api-v2.soundcloud.com'),
-          this.session.resolveProxy('https://cf-media.sndcdn.com')
-        ])
-        if ([catalog, audio].some((value) => !value.includes(proxy.split('://')[1]))) throw new Error('Маршрут SoundCloud не применился')
+        const hosts = ['soundcloud.com', 'secure.soundcloud.com', 'api-v2.soundcloud.com', 'cf-media.sndcdn.com', ...scCaptchaHosts]
+        const routes = await Promise.all(hosts.map(host => this.session.resolveProxy('https://' + host)))
+        if (routes.some(value => !value.includes(proxy.split('://')[1]))) throw new Error('Маршрут SoundCloud не применился')
       }
       await this.session.closeAllConnections()
       signal.throwIfAborted()

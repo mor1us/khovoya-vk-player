@@ -8,10 +8,13 @@ import { publicIPv4, scConnectHost, scDialer, startScTunnel } from '../src/main/
 import { startLocalScProxy } from '../src/main/sc/localProxy'
 
 describe('Автоподключение SoundCloud', () => {
-  it('ограничивает туннель адресами SoundCloud', () => {
+  it('ограничивает туннель адресами SoundCloud и точными хостами CAPTCHA', () => {
     expect(scConnectHost('api-v2.Soundcloud.com:443')).toBe('api-v2.soundcloud.com')
     expect(scConnectHost('cf-media.sndcdn.com:443')).toBe('cf-media.sndcdn.com')
-    for (const host of ['vk.com:443', '127.0.0.1:443', 'soundcloud.com:80', 'soundcloud.com.bad.ru:443', 'x@y.soundcloud.com:443']) {
+    for (const host of ['www.google.com', 'recaptcha.google.com', 'www.gstatic.com', 'www.recaptcha.net']) {
+      expect(scConnectHost(host + ':443')).toBe(host)
+    }
+    for (const host of ['vk.com:443', 'accounts.google.com:443', 'www.google.com.bad.ru:443', 'other.gstatic.com:443', '127.0.0.1:443', 'soundcloud.com:80', 'soundcloud.com.bad.ru:443', 'x@y.soundcloud.com:443']) {
       expect(scConnectHost(host)).toBeUndefined()
     }
     for (const ip of ['127.1.1.1', '192.168.3.7', '169.254.169.254', '10.0.0.1', '::1', '172.18.30.11', '0.0.0.0', '224.1.1.1']) expect(publicIPv4(ip)).toBe(false)
@@ -70,14 +73,22 @@ describe('Автоподключение SoundCloud', () => {
     } finally { socket.destroy(); service.close() }
   })
 
-  it.skipIf(process.env.KHVOYA_SC_PROBE !== '1')('открывает сайт и получает ответ API через комплект Windows', async () => {
+  it.skipIf(process.env.KHVOYA_SC_PROBE !== '1')('открывает сайт, API и скрипт CAPTCHA через комплект Windows', async () => {
     const signal = new AbortController()
     try {
       const service = await startLocalScProxy(resolve('build'), signal.signal, console.log)
-      for (const [url, expected] of [['https://soundcloud.com/robots.txt', '200'], ['https://api-v2.soundcloud.com/', '401']]) {
-        const { stdout } = await promisify(execFile)('curl.exe', ['--disable', '--proxy', service.url, '--noproxy', '', '--max-time', '10', '-sS', '-o', 'NUL', '-w', '%{http_code}', url], { windowsHide: true })
-        expect(stdout).toBe(expected)
-      }
+      const probes = [
+        ['https://soundcloud.com/robots.txt', '200'],
+        ['https://api-v2.soundcloud.com/', '401'],
+        ['https://www.google.com/recaptcha/api.js', '200']
+      ]
+      const results = await Promise.all(probes.map(async ([url]) => {
+        try {
+          const { stdout } = await promisify(execFile)('curl.exe', ['--disable', '--proxy', service.url, '--noproxy', '', '--max-time', '10', '-sS', '-o', 'NUL', '-w', '%{http_code}', url], { windowsHide: true })
+          return [url, stdout]
+        } catch { return [url, 'нет ответа'] }
+      }))
+      expect(results).toEqual(probes)
     } finally { signal.abort() }
-  }, 25000)
+  }, 35000)
 })

@@ -61,14 +61,14 @@ describe('маршруты SoundCloud', () => {
     }
   })
 
-  it('маршрутизирует сайт, каталог и аудио, оставляя ВК и вход Google напрямую', () => {
+  it('маршрутизирует сайт, каталог, аудио и CAPTCHA, оставляя ВК и вход Google напрямую', () => {
     const config = scProxyConfig(proxy.proxy)
     const code = Buffer.from(config.pacScript!.split(',')[1], 'base64').toString()
     const find = runInNewContext(code + '\nFindProxyForURL', { dnsDomainIs: (h: string, d: string) => h.endsWith(d) })
-    for (const host of ['soundcloud.com', 'API-V2.SOUNDCLOUD.COM.', 'cf-media.sndcdn.com', 'a.soundcloud.cloud']) {
+    for (const host of ['soundcloud.com', 'secure.soundcloud.com', 'API-V2.SOUNDCLOUD.COM.', 'cf-media.sndcdn.com', 'a.soundcloud.cloud', 'www.google.com', 'recaptcha.google.com', 'www.gstatic.com', 'www.recaptcha.net']) {
       expect(find('', host)).toBe('SOCKS5 127.0.0.1:1080')
     }
-    for (const host of ['vk.com', 'accounts.google.com', 'example-soundcloud.com', 'sndcdn.com.example.com']) {
+    for (const host of ['vk.com', 'accounts.google.com', 'mail.google.com', 'appleid.apple.com', 'www.google.com.example.com', 'other.gstatic.com', 'example-soundcloud.com', 'sndcdn.com.example.com']) {
       expect(find('', host)).toBe('DIRECT')
     }
   })

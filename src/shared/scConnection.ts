@@ -5,6 +5,8 @@ export type ScConnectionCheck = { site: boolean; catalog: boolean; audio: boolea
 
 export const defaultScConnection: ScConnectionConfig = { mode: 'system', proxy: '' }
 export const scDomains = ['soundcloud.com', 'sndcdn.com', 'soundcloud.cloud'] as const
+// Внешние ресурсы проверки SoundCloud при входе. Только точные имена хостов.
+export const scCaptchaHosts = ['www.google.com', 'recaptcha.google.com', 'www.gstatic.com', 'www.recaptcha.net'] as const
 
 export function scMediaSource(raw: string, base: string | undefined) {
   if (!base) return raw

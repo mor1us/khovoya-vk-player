@@ -3,7 +3,7 @@ import { createServer } from 'node:http'
 import { isIPv4, type Socket } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { SocksClient } from 'socks'
-import { scDomains } from '../../shared/scConnection'
+import { scDomains, scCaptchaHosts } from '../../shared/scConnection'
 
 type Lookup = (host: string) => Promise<string[]>
 type Dial = (ip: string) => Promise<Socket>
@@ -14,6 +14,7 @@ export function scConnectHost(authority: string) {
   const host = match?.[1].toLowerCase()
   if (!host || host.length > 253) return
   if (scDomains.some(domain => host === domain || host.endsWith('.' + domain))) return host
+  if (scCaptchaHosts.some(domain => host === domain)) return host
 }
 
 // Не направляем запросы в локальную сеть, даже если DNS возвращает заглушку.

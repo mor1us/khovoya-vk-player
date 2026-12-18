@@ -30,7 +30,7 @@ function Account() {
     catch (e) { const m = (e as Error).message; if (m !== 'Окно входа закрыто') useUi.getState().toast(m) }
     finally { setBusy(false) }
   }
-  if (!me) return <button className="btn-s sco" disabled={busy} onClick={() => void login()} title="Откроется сайт SoundCloud. Пароль вводится только там">{busy ? 'Жду вход…' : 'Войти в SoundCloud'}</button>
+  if (!me) return <button className="btn-s sco" disabled={busy} onClick={() => void login()} title="Войди на сайте SoundCloud по почте или коду из письма, если он доступен. Пароль вводится только на сайте">{busy ? 'Жду вход…' : 'Войти в SoundCloud'}</button>
   return (
     <div className="scacc">
       <Cover className="av" url={me.avatar} seed={'scme' + me.id} />
